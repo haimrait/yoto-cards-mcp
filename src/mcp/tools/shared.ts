@@ -1,0 +1,74 @@
+import * as z from 'zod/v4';
+
+import { normalizeIconRef } from '../../cards/icons.js';
+import type { JobRecord } from '../../jobs/jobs.js';
+import type { TrackRequest } from '../../jobs/tracks.js';
+import { UserFacingError } from '../../util/errors.js';
+
+export const CardIdInput = z.string().min(1).max(32).describe('The card ID from list_cards (5 characters, e.g. "a1B2c").');
+
+export const WaitInput = z
+  .number()
+  .int()
+  .min(0)
+  .max(55)
+  .optional()
+  .describe('Seconds to wait for the job before returning (default 25). Long uploads keep running after this; follow up with get_job.');
+
+/** Flat on purpose: some clients handle `oneOf` schemas badly. Exactly one source field per track. */
+export const TrackInput = z.object({
+  url: z.string().optional().describe('Link to an audio file: a podcast episode enclosure, a direct MP3/M4A/OGG/FLAC/WAV link.'),
+  path: z.string().optional().describe('Absolute path to an audio file on the computer running this server (local use only).'),
+  stream_url: z.string().optional().describe('Link the player streams live each time it plays instead of storing it (radio, a URL whose audio changes). Needs wifi.'),
+  stream_format: z.enum(['mp3', 'aac', 'ogg', 'opus']).optional().describe('Audio format of stream_url, if not obvious from the link.'),
+  title: z.string().max(140).optional().describe('Track title in the content\'s own language. Defaults to the file name. Required for streams.'),
+  icon: z.string().optional().describe('Icon for this track: a "yoto:#…" value from search_icons.'),
+});
+export type TrackInputT = z.infer<typeof TrackInput>;
+
+export function toTrackRequests(items: TrackInputT[]): TrackRequest[] {
+  return items.map((item, i) => {
+    const n = i + 1;
+    const given = [item.url, item.path, item.stream_url].filter(Boolean).length;
+    if (given !== 1) throw new UserFacingError('bad_track', `Track ${n}: give exactly one of url, path or stream_url.`);
+    let icon: string | undefined;
+    if (item.icon) {
+      icon = normalizeIconRef(item.icon);
+      if (!icon) throw new UserFacingError('bad_icon', `Track ${n}: "${item.icon}" is not an icon reference. Use a "yoto:#…" value from search_icons.`);
+    }
+    const title = item.title?.trim() || undefined;
+    if (item.stream_url) {
+      if (!title) throw new UserFacingError('bad_track', `Track ${n}: streams need a title.`);
+      return { stream: { url: item.stream_url, ...(item.stream_format ? { format: item.stream_format } : {}) }, title, ...(icon ? { icon } : {}) };
+    }
+    const source = item.url ? { url: item.url } : { path: item.path! };
+    return { source, ...(title ? { title } : {}), ...(icon ? { icon } : {}) };
+  });
+}
+
+const STATUS_TEXT: Record<JobRecord['status'], string> = {
+  running: 'Still working',
+  completed: 'Done',
+  partial: 'Done, but some tracks failed',
+  failed: 'Failed',
+  interrupted: 'Interrupted',
+};
+
+/** One-line summary plus the job data, shaped for the agent to relay. */
+export function describeJob(job: JobRecord): { summary: string; data: Record<string, unknown> } {
+  const counts = job.items.reduce<Record<string, number>>((acc, item) => ((acc[item.status] = (acc[item.status] ?? 0) + 1), acc), {});
+  let summary = `${STATUS_TEXT[job.status]}: ${job.summary}.`;
+  if (job.status === 'running') summary += ` Call get_job with job_id "${job.jobId}" to check again; uploads can take a few minutes per track.`;
+  if (job.error) summary += ` ${job.error.message}${job.error.hint ? ` ${job.error.hint}` : ''}`;
+  return {
+    summary,
+    data: {
+      jobId: job.jobId,
+      status: job.status,
+      progress: counts,
+      items: job.items.map(i => ({ item: i.index, title: i.title, status: i.status, ...(i.error ? { error: i.error } : {}), source: i.source })),
+      ...(job.result ? { result: job.result } : {}),
+      updatedAt: job.updatedAt,
+    },
+  };
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# local data written by the server (tokens, backups, jobs)
+.yoto-cards-mcp/
