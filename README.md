@@ -30,6 +30,11 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   processes, so a desktop app and a CLI agent can share one login.
 - **The skill ships with the server** over MCP (`skill://yoto-cards/SKILL.md`), and the
   essentials are repeated in the server's instructions for agents that don't load skills.
+- **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
+  16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
+  preview so the agent and the parent can see it before it goes on a track.
+- **Podcasts in one step.** `read_feed` takes a feed, an Apple Podcasts link or a show's website and
+  returns clean episodes plus a plan of how many cards they need within Yoto's limits.
 - **Readable errors.** Every failure comes back with a stable code and a "What to do" line.
 
 ## Tools
@@ -40,7 +45,8 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Cards | `list_cards`, `get_card`, `create_card`, `update_card_details`, `delete_card` |
 | Tracks | `add_tracks`, `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` |
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
-| Art | `search_icons`, `set_track_icons`, `set_cover` |
+| Podcasts | `read_feed` |
+| Art | `search_icons`, `make_icon`, `set_track_icons`, `set_cover` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on
@@ -137,6 +143,10 @@ Every tool was run against a real account. Behaviour the docs don't spell out, c
 - Tracks with `icon16x16: null` and stream tracks without `duration`/`fileSize` are accepted.
 - Audio upload (PUT with the sniffed MIME type), transcoding, and SHA-256 dedupe work.
 - Refresh tokens rotate on every refresh, and the session renews automatically.
+- Emoji and hand-drawn 16x16 PNG icons upload and display; preview sheets match what is uploaded.
+- `read_feed` handles real feeds (440-episode show, Apple Podcasts link lookup), and episode links
+  from podcast analytics services chain about six redirects before the audio, so up to 10 are followed,
+  each re-checked by the network guard.
 
 ## License
 

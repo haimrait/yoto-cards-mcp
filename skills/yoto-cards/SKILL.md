@@ -49,10 +49,11 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 
 | The parent wants to… | Do this | Read |
 |---|---|---|
-| Make a new card from a podcast, files or links | Plan → `create_card` with tracks → `get_job` | [making-a-card.md](references/making-a-card.md) |
+| Make a card from a podcast | `read_feed` → plan → `create_card` with the episodes' audio links → `get_job` | [making-a-card.md](references/making-a-card.md) |
+| Make a new card from files or links | Plan → `create_card` with tracks → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Find good audio for an age or interest | Search, check, propose | [finding-audio.md](references/finding-audio.md) |
 | Add more episodes or songs to a card | `get_card` → plan → `add_tracks` → `get_job` | [making-a-card.md](references/making-a-card.md) |
-| Give tracks icons, or a card a cover | `search_icons` → `set_track_icons`; `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
+| Give tracks icons, or a card a cover | `search_icons`, else `make_icon` → `set_track_icons`; `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Fix titles, order, or remove tracks | `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Undo a change or bring back a card | `list_backups` → `restore_card` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Something failed | Read the tool's "What to do" line first | [troubleshooting.md](references/troubleshooting.md) |
@@ -72,5 +73,6 @@ suggest another source; do not try to get around the check.
 
 A new card is not done until every track has an icon: the player shows it on its little
 screen. After the tracks are added, pick icons (see the icons reference) and offer a
-cover. Show the parent your icon choices in one short list; they can veto, but do not make
-them choose each one.
+cover. Look at every icon you made before using it (`make_icon` shows you a preview).
+Show the parent your choices in one short list; they can veto, but do not make them choose
+each one.

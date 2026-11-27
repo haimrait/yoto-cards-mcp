@@ -34,7 +34,8 @@ export interface PreparedImage {
   filename: string;
 }
 
-const MAX_REDIRECTS = 5;
+/** Podcast analytics prefixes chain several redirects (six is common), each one re-checked. */
+const MAX_REDIRECTS = 10;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export function describeSource(source: MediaSource): string {
@@ -96,6 +97,32 @@ async function guardedFetch(rawUrl: string, opts: SourceOptions, accept: string)
     return { response, finalUrl: url };
   }
   throw new UserFacingError('download_failed', 'Too many redirects.');
+}
+
+/**
+ * Downloads a text document (a feed, a web page, a JSON API answer) with the
+ * same network guards as audio, capped in size. Returns the text and the
+ * address it finally came from (after redirects).
+ */
+export async function fetchText(
+  rawUrl: string,
+  opts: Pick<SourceOptions, 'allowPrivateNetwork'>,
+  { maxBytes = 20 * 1024 * 1024, accept = '*/*' }: { maxBytes?: number; accept?: string } = {},
+): Promise<{ text: string; finalUrl: URL; contentType: string }> {
+  const { response, finalUrl } = await guardedFetch(rawUrl, opts as SourceOptions, accept);
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel();
+    throw new UserFacingError('too_large', `That document is over ${Math.round(maxBytes / 1048576)} MB.`);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of response.body ?? []) {
+    total += (chunk as Uint8Array).length;
+    if (total > maxBytes) throw new UserFacingError('too_large', `That document is over ${Math.round(maxBytes / 1048576)} MB.`);
+    chunks.push(chunk as Uint8Array);
+  }
+  return { text: new TextDecoder('utf-8').decode(concat(...chunks)), finalUrl, contentType: response.headers.get('content-type') ?? '' };
 }
 
 function rejectUnlessAudio(result: SniffResult, where: string): asserts result is Extract<SniffResult, { kind: 'audio' }> {

@@ -165,9 +165,15 @@ export async function makeTestApp(overrides: Partial<Config> = {}, signedIn = tr
       obtainedAt: Date.now(),
     } satisfies StoredTokens);
   }
-  const app = createApp(config, { store, fetch: fake.fetch as typeof fetch });
+  const app = createApp(config, { store, fetch: fake.fetch as typeof fetch, emojiSource: fakeEmojiSource });
   return { app, fake, store, config, dataDir };
 }
+
+/** A red circle for every emoji except the "no artwork" one (❓ U+2753). */
+export const fakeEmojiSource = async (filename: string) =>
+  filename === 'emoji_u2753.svg'
+    ? undefined
+    : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><circle cx="64" cy="64" r="56" fill="#e53935"/><rect x="40" y="56" width="48" height="16" fill="#ffffff"/></svg>';
 
 /** Writes a small file that sniffs as MP3 (ID3 header) and returns its path. */
 export async function writeMp3(dir: string, name: string, size = 4096): Promise<string> {

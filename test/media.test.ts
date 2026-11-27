@@ -79,6 +79,10 @@ describe('prepareAudio', () => {
       res.end(body);
     } else if (req.url === '/redirect') {
       res.writeHead(302, { location: '/ep1.mp3' }).end();
+    } else if (req.url?.startsWith('/hop/')) {
+      // A chain like podcast analytics prefixes: /hop/7 → /hop/6 → … → /ep1.mp3
+      const n = Number(req.url.slice(5));
+      res.writeHead(302, { location: n > 1 ? `/hop/${n - 1}` : '/ep1.mp3' }).end();
     } else if (req.url === '/paywall.mp3') {
       res.writeHead(200, { 'content-type': 'audio/mpeg' }).end(`<!doctype html><html>${'x'.repeat(2000)}</html>`);
     } else if (req.url === '/to-metadata') {
@@ -100,6 +104,13 @@ describe('prepareAudio', () => {
     expect(audio).toMatchObject({ bytes: 5000, format: 'mp3', mimeType: 'audio/mpeg', suggestedTitle: 'Episode One' });
     expect(audio.sha256).toMatch(/^[a-f0-9]{64}$/);
     await audio.cleanup();
+  });
+
+  it('follows podcast-style redirect chains, but not endlessly', async () => {
+    const audio = await prepareAudio({ url: `${base}/hop/7` }, opts(true));
+    expect(audio.format).toBe('mp3');
+    await audio.cleanup();
+    await expect(prepareAudio({ url: `${base}/hop/12` }, opts(true))).rejects.toThrow(/Too many redirects/);
   });
 
   it('refuses a web page served as audio', async () => {

@@ -60,7 +60,7 @@ describe('MCP server', () => {
     expect(names).toEqual(
       [
         'account_status', 'add_tracks', 'cancel_job', 'create_card', 'delete_card', 'finish_sign_in', 'get_card', 'get_job', 'list_backups',
-        'list_cards', 'list_jobs', 'move_track', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'search_icons',
+        'list_cards', 'list_jobs', 'make_icon', 'move_track', 'read_feed', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'search_icons',
         'set_cover', 'set_track_icons', 'sign_in', 'sign_out', 'update_card_details',
       ].sort(),
     );
@@ -150,6 +150,65 @@ describe('MCP server', () => {
     const uploaded = await client.callTool({ name: 'set_track_icons', arguments: { card_id: cardId, icons: [{ track: 1, image_path: png }] } });
     expect(uploaded.isError).toBeFalsy();
     expect(fake.cards.get(cardId)!.content.chapters[0].display.icon16x16).toBe('yoto:#uploadediconuploadediconuploadediconuploade');
+  });
+
+  it('makes emoji and drawn icons with a preview, then applies drafts and emoji to tracks', async () => {
+    const { app, fake } = await makeTestApp();
+    const cardId = fake.addCard('Icons', ['a', 'b', 'c']);
+    const client = await modernClient(app);
+
+    const made = await client.callTool({ name: 'make_icon', arguments: { emoji: ['🦖', '🚀'] } });
+    const content = made.content as { type: string; mimeType?: string; data?: string; text?: string }[];
+    expect(content[0]).toMatchObject({ type: 'image', mimeType: 'image/png' });
+    expect(Buffer.from(content[0]!.data!, 'base64').subarray(1, 4).toString()).toBe('PNG');
+    const options = json(made) as { option: number; icon: string; rows: string[]; palette: Record<string, string> }[];
+    expect(options.map(o => o.option)).toEqual([1, 2]);
+    expect(options[0]!.icon).toMatch(/^draft:[a-f0-9]{12}$/);
+    expect(options[0]!.rows).toHaveLength(16);
+
+    // Edit the returned grid (recolour) and make it again.
+    const recoloured = await client.callTool({
+      name: 'make_icon',
+      arguments: { grid: options[0]!.rows, palette: Object.fromEntries(Object.keys(options[0]!.palette).map(k => [k, '#7b1fa2'])) },
+    });
+    expect(recoloured.isError).toBeFalsy();
+    const draft = (json(recoloured) as { icon: string }[])[0]!.icon;
+
+    const bad = await client.callTool({ name: 'make_icon', arguments: { grid: ['...'], palette: {} } });
+    expect(text(bad)).toMatch(/exactly 16 rows/);
+
+    const set = await client.callTool({
+      name: 'set_track_icons',
+      arguments: { card_id: cardId, icons: [{ track: 1, icon: draft }, { track: 2, emoji: '🌙' }, { track: 3, icon: options[1]!.icon }] },
+    });
+    expect(set.isError).toBeFalsy();
+    const uploads = fake.requests.filter(r => r.url.includes('/displayIcons/user/me/upload'));
+    expect(uploads).toHaveLength(3);
+    expect(fake.cards.get(cardId)!.content.chapters.map((c: { display: { icon16x16: string } }) => c.display.icon16x16)).toEqual(
+      Array(3).fill('yoto:#uploadediconuploadediconuploadediconuploade'),
+    );
+  });
+
+  it('reads a podcast feed into episodes and a card plan', async () => {
+    const { createServer } = await import('node:http');
+    const { FEED } = await import('./fixtures.js');
+    const http = createServer((_req, res) => res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(FEED));
+    await new Promise<void>(r => http.listen(0, '127.0.0.1', r));
+    const port = (http.address() as { port: number }).port;
+    try {
+      const { app } = await makeTestApp({ allowPrivateNetwork: true });
+      const client = await legacyClient(app);
+      const result = await client.callTool({ name: 'read_feed', arguments: { url: `http://127.0.0.1:${port}/feed.xml` } });
+      expect(text(result)).toMatch(/"Animal Facts for Kids": 4 episodes in the feed, 3 matching; showing 3 \(oldest first/);
+      const data = json(result);
+      expect(data.episodes.map((e: { title: string }) => e.title)).toEqual(['Hello Whales', 'Turtles Travel Far', 'The Octopus & Its Three Hearts']);
+      expect(data.episodes[0]).toMatchObject({ n: 1, seasonEpisode: 'S1E1', length: '10:00', audioUrl: 'https://cdn.example.com/ep1.mp3' });
+      expect(data.plan.skipped).toEqual([{ title: 'Turtles Travel Far', reason: 'longer than 60 minutes' }]);
+      const newest = json(await client.callTool({ name: 'read_feed', arguments: { url: `http://127.0.0.1:${port}/feed.xml`, order: 'newest', limit: 1 } }));
+      expect(newest.episodes[0].title).toBe('The Octopus & Its Three Hearts');
+    } finally {
+      http.close();
+    }
   });
 
   it('asks for confirmation in chat when the client cannot show a form', async () => {

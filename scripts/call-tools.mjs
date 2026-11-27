@@ -4,7 +4,7 @@
 //
 //   node scripts/call-tools.mjs '[{"name":"list_cards","arguments":{}}]'
 //   node scripts/call-tools.mjs calls.json
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,7 +24,18 @@ const transport = new StdioClientTransport({
 const client = new Client({ name: 'call-tools', version: '1' }, { versionNegotiation: { mode: 'auto' } });
 await client.connect(transport);
 
-const textOf = result => (result.content ?? []).map(c => c.text ?? '').join('\n');
+// Images in results are saved to $IMAGE_DIR (default: the current folder) and their paths printed.
+const imageDir = process.env.IMAGE_DIR ?? process.cwd();
+let imageCount = 0;
+const textOf = result =>
+  (result.content ?? [])
+    .map(c => {
+      if (c.type !== 'image') return c.text ?? '';
+      const file = join(imageDir, `tool-image-${++imageCount}.png`);
+      writeFileSync(file, Buffer.from(c.data, 'base64'));
+      return `[image saved: ${file}]`;
+    })
+    .join('\n');
 
 for (const call of calls) {
   process.stdout.write(`\n=== ${call.name} ${JSON.stringify(call.arguments ?? {})}\n`);
