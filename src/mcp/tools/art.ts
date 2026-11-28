@@ -7,7 +7,9 @@ import { normalizeIconRef, searchIcons } from '../../cards/icons.js';
 import { COVER_STYLES, coverPreview, renderCovers } from '../../covers/design.js';
 import { DRAFT_PREFIX } from '../../icons/drafts.js';
 import { emojiToIcon } from '../../icons/emoji.js';
-import { gridFromImage, iconPng, previewSheet, renderGrid } from '../../icons/grid.js';
+import { encodeGif } from '../../icons/gif.js';
+import { gridFromImage, iconPng, motionSheet, previewSheet, renderGrid } from '../../icons/grid.js';
+import { animate, MOTION_HELP, MOTIONS } from '../../icons/motion.js';
 import { prepareImage } from '../../media/source.js';
 import { mapLimit } from '../../util/async.js';
 import { UserFacingError } from '../../util/errors.js';
@@ -58,15 +60,18 @@ export function registerArtTools(server: McpServer, app: App): void {
         '- `emoji`: one or more emoji (e.g. ["🦖", "🦕"]) turned into crisp pixel art; several give numbered options to pick from; or\n' +
         '- `grid` + `palette`: draw it yourself, 16 rows of 16 characters, each a palette key ("A": "#2e7d32"), "." for transparent.\n' +
         'Returns a preview image, a "draft:…" reference for set_track_icons, and each icon as an editable grid: to tweak one ' +
-        '(recolour, add a detail), edit its grid and call make_icon again. Bold shapes, few colours and a clear outline read best on the player.',
+        '(recolour, add a detail), edit its grid and call make_icon again. Bold shapes, few colours and a clear outline read best on the player.\n' +
+        'Add `motion` for an animated icon the player plays on a loop (the preview then shows every frame in a row): ' +
+        Object.entries(MOTION_HELP).map(([m, h]) => `${m}: ${h}`).join('; ') + '. Keep animation for a few special tracks; most icons are best still.',
       input: z.object({
         emoji: z.array(z.string().min(1).max(32)).min(1).max(6).optional(),
         grid: z.array(z.string()).optional().describe('Exactly 16 strings of 16 characters each.'),
         palette: z.record(z.string(), z.string()).optional().describe('Map of grid character to colour, e.g. {"A": "#ff8800"}.'),
+        motion: z.enum(MOTIONS).optional(),
       }),
       annotations: READ_ONLY,
     },
-    async ({ emoji, grid, palette }) => {
+    async ({ emoji, grid, palette, motion }) => {
       if (Boolean(emoji?.length) === Boolean(grid)) throw new UserFacingError('bad_icon', 'Give either emoji or grid (with palette), not both.');
       const made: { icon: ReturnType<typeof renderGrid>; source: string }[] = [];
       if (grid) {
@@ -75,15 +80,24 @@ export function registerArtTools(server: McpServer, app: App): void {
         for (const e of emoji!) made.push({ icon: await emojiToIcon(e, app.emojiSource), source: `emoji ${e}` });
       }
       const options = [];
+      const strips: ReturnType<typeof renderGrid>[][] = [];
       for (const [i, { icon, source }] of made.entries()) {
-        const draft = await app.iconDrafts.save(icon, source);
-        options.push({ option: i + 1, icon: `draft:${draft.draftId}`, source, ...gridFromImage(icon) });
+        let draft;
+        if (motion) {
+          const frames = animate(icon, motion);
+          strips.push(frames.map(f => f.image));
+          draft = await app.iconDrafts.saveAnimated(encodeGif(frames), `${source}, ${motion}`);
+        } else {
+          draft = await app.iconDrafts.save(icon, source);
+        }
+        options.push({ option: i + 1, icon: `draft:${draft.draftId}`, source: draft.source, ...(motion ? { frames: strips.at(-1)!.length } : {}), ...gridFromImage(icon) });
       }
+      const what = motion ? `animated icon (${motion}); the preview shows its frames left to right` : 'icon';
       const summary =
         options.length === 1
-          ? `Icon ready (${options[0]!.source}). Look at the preview; if it reads well at this size, use "${options[0]!.icon}" in set_track_icons.`
-          : `${options.length} icon options, numbered in the preview. Show them to the parent or pick the clearest, then use its "draft:…" value in set_track_icons.`;
-      return okWithImage(summary, previewSheet(made.map(m => m.icon)), options);
+          ? `${what[0]!.toUpperCase()}${what.slice(1)} ready (${options[0]!.source}). Look at the preview; if it reads well at this size, use "${options[0]!.icon}" in set_track_icons.`
+          : `${options.length} ${motion ? 'animated ' : ''}icon options, numbered in the preview. Show them to the parent or pick the clearest, then use its "draft:…" value in set_track_icons.`;
+      return okWithImage(summary, motion ? motionSheet(strips) : previewSheet(made.map(m => m.icon)), options);
     },
   );
 
@@ -94,7 +108,8 @@ export function registerArtTools(server: McpServer, app: App): void {
       title: 'Set track icons',
       description:
         'Give tracks their 16x16 player icons, all in one change. For each track pass exactly one of: `icon` (a "yoto:#…" value from ' +
-        'search_icons or a "draft:…" value from make_icon), `emoji` (turned into a pixel icon directly, without a preview), or an image to upload ' +
+        'search_icons or a "draft:…" value from make_icon, still or animated), `emoji` (turned into a pixel icon directly, without a preview; ' +
+        'add `motion` to animate it), or an image to upload ' +
         '(Yoto shrinks it to 16x16; simple, bold pictures read best). A backup is kept.',
       input: z.object({
         card_id: CardIdInput,
@@ -104,6 +119,7 @@ export function registerArtTools(server: McpServer, app: App): void {
               track: z.number().int().min(1).max(100),
               icon: z.string().optional(),
               emoji: z.string().min(1).max(32).optional(),
+              motion: z.enum(MOTIONS).optional().describe('With `emoji`: animate it (see make_icon).'),
               ...ImageInput,
             }),
           )
@@ -118,8 +134,12 @@ export function registerArtTools(server: McpServer, app: App): void {
         if (given !== 1) throw new UserFacingError('bad_icon', `Track ${entry.track}: give exactly one of icon, emoji, image_url or image_path.`);
         if (entry.icon?.startsWith(DRAFT_PREFIX)) {
           const draft = await app.iconDrafts.get(entry.icon);
-          const png = new Blob([new Uint8Array(Buffer.from(draft.pngBase64, 'base64'))], { type: 'image/png' });
-          return { track: entry.track, ref: await app.client.uploadIcon(png, `icon-${draft.draftId}.png`) };
+          const animated = draft.mimeType === 'image/gif';
+          const blob = new Blob([draft.bytes as Uint8Array<ArrayBuffer>], { type: draft.mimeType });
+          return {
+            track: entry.track,
+            ref: await app.client.uploadIcon(blob, `icon-${draft.draftId}.${animated ? 'gif' : 'png'}`, { autoConvert: !animated }),
+          };
         }
         if (entry.icon) {
           const ref = normalizeIconRef(entry.icon);
@@ -128,6 +148,10 @@ export function registerArtTools(server: McpServer, app: App): void {
         }
         if (entry.emoji) {
           const icon = await emojiToIcon(entry.emoji, app.emojiSource);
+          if (entry.motion) {
+            const gif = new Blob([encodeGif(animate(icon, entry.motion)) as Uint8Array<ArrayBuffer>], { type: 'image/gif' });
+            return { track: entry.track, ref: await app.client.uploadIcon(gif, 'emoji-icon.gif', { autoConvert: false }) };
+          }
           const png = new Blob([new Uint8Array(iconPng(icon))], { type: 'image/png' });
           return { track: entry.track, ref: await app.client.uploadIcon(png, 'emoji-icon.png') };
         }

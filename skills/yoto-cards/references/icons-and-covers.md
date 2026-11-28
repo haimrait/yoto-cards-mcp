@@ -35,6 +35,25 @@ pick is a guess (a character you could not identify), say so.
 Uploading a picture (`image_url` / `image_path`) also works, but Yoto shrinks it to 16x16
 and detailed pictures turn to mush. Prefer the steps above.
 
+### Animated icons
+
+The player can loop a small animation instead of a still icon. Add `motion` to `make_icon`
+(or to an `emoji` entry in `set_track_icons`):
+
+| motion | suits |
+|---|---|
+| `bounce` | animals, balls, happy things |
+| `wiggle` | creatures, giggles |
+| `float` | balloons, clouds, space, fish |
+| `pulse` | stars, hearts, lights, magic |
+| `twinkle` | night, magic, treasure |
+| `flip` | coins, cards, spinning things |
+
+The preview shows every frame in a row; check the picture stays recognisable in each.
+Use animation as a treat for a few tracks (the first track, a favourite, a bedtime story
+with `twinkle`), not for every icon: a whole card of moving icons is busy. Offer it; do not
+add it unasked.
+
 ## Covers (what the Yoto app shows)
 
 The cover is the picture on the card in the parent's app, and what gets printed on a

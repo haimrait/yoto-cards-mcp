@@ -172,6 +172,36 @@ export function previewSheet(icons: Rgba[]): Buffer {
   return encodePng(sheet);
 }
 
+/**
+ * Animated options as rows of frames (each 8x larger), numbered on the left,
+ * so the movement can be checked even where images do not animate.
+ */
+export function motionSheet(rows: Rgba[][]): Buffer {
+  const scale = 8;
+  const tile = ICON_SIZE * scale + 12;
+  const gap = 6;
+  const label = rows.length > 1 ? 28 : 0;
+  const columns = Math.max(...rows.map(r => r.length));
+  const sheet = blank(label + columns * (tile + gap), rows.length * (tile + gap), [245, 245, 247], 255);
+  rows.forEach((frames, r) => {
+    const y = r * (tile + gap);
+    if (rows.length > 1) {
+      const digit = DIGITS[String(r + 1)];
+      digit?.forEach((line, row) =>
+        [...line].forEach((c, col) => {
+          if (c === '#') fillRect(sheet, 6 + col * 4, y + tile / 2 - 10 + row * 4, 4, 4, [40, 40, 48]);
+        }),
+      );
+    }
+    frames.forEach((frame, f) => {
+      const x = label + f * (tile + gap);
+      fillRect(sheet, x, y, tile, tile, [24, 24, 28]);
+      drawScaled(sheet, frame, x + 6, y + 6, scale);
+    });
+  });
+  return encodePng(sheet);
+}
+
 export function iconPng(icon: Rgba): Buffer {
   return encodePng(icon);
 }

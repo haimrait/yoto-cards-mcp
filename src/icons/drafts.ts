@@ -7,10 +7,14 @@ import type { Rgba } from './png.js';
 
 export interface IconDraft {
   draftId: string;
-  /** What it was made from, e.g. "emoji 🦖" or "drawn grid". */
+  /** What it was made from, e.g. "emoji 🦖" or "drawn grid, bounce". */
   source: string;
-  pngBase64: string;
+  /** PNG for still icons, GIF for animated ones. */
+  mimeType: 'image/png' | 'image/gif';
+  dataBase64: string;
   createdAt: string;
+  /** Older drafts (before animation support) stored PNG data here. */
+  pngBase64?: string;
 }
 
 const KEEP_DRAFTS = 200;
@@ -32,9 +36,16 @@ export class IconDrafts {
   }
 
   async save(icon: Rgba, source: string): Promise<IconDraft> {
-    const png = iconPng(icon);
-    const draftId = createHash('sha256').update(png).digest('hex').slice(0, 12);
-    const draft: IconDraft = { draftId, source, pngBase64: png.toString('base64'), createdAt: new Date().toISOString() };
+    return this.saveBytes(iconPng(icon), 'image/png', source);
+  }
+
+  async saveAnimated(gif: Uint8Array, source: string): Promise<IconDraft> {
+    return this.saveBytes(gif, 'image/gif', source);
+  }
+
+  private async saveBytes(bytes: Uint8Array, mimeType: IconDraft['mimeType'], source: string): Promise<IconDraft> {
+    const draftId = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    const draft: IconDraft = { draftId, source, mimeType, dataBase64: Buffer.from(bytes).toString('base64'), createdAt: new Date().toISOString() };
     await this.store.set(`${this.prefix()}/${draftId}`, draft);
     const keys = await this.store.list(this.prefix());
     if (keys.length > KEEP_DRAFTS) {
@@ -45,11 +56,12 @@ export class IconDrafts {
     return draft;
   }
 
-  async get(ref: string): Promise<IconDraft> {
+  async get(ref: string): Promise<IconDraft & { bytes: Uint8Array }> {
     const draftId = ref.startsWith(DRAFT_PREFIX) ? ref.slice(DRAFT_PREFIX.length) : ref;
     if (!/^[a-f0-9]{12}$/.test(draftId)) throw new UserFacingError('bad_icon', `"${ref}" is not an icon draft from make_icon.`);
     const draft = await this.store.get<IconDraft>(`${this.prefix()}/${draftId}`);
     if (!draft) throw new UserFacingError('draft_not_found', `Icon draft ${draftId} was not found. Make it again with make_icon.`);
-    return draft;
+    const data = draft.dataBase64 ?? draft.pngBase64 ?? '';
+    return { ...draft, mimeType: draft.mimeType ?? 'image/png', bytes: new Uint8Array(Buffer.from(data, 'base64')) };
   }
 }

@@ -230,15 +230,19 @@ export class YotoClient {
     return data.displayIcons;
   }
 
-  /** Uploads an image as a 16x16 display icon (Yoto converts it). Returns the `yoto:#…` reference. */
-  async uploadIcon(image: Blob, filename: string): Promise<string> {
+  /**
+   * Uploads an image as a 16x16 display icon. Returns the `yoto:#…` reference.
+   * Yoto converts still images itself; animated GIFs must skip that step
+   * (`autoConvert: false`, exactly 16x16) or the animation is flattened.
+   */
+  async uploadIcon(image: Blob, filename: string, opts: { autoConvert?: boolean } = {}): Promise<string> {
     // Yoto wants the raw image bytes; a multipart form is refused ("A binary image file is required").
     const data = await this.request(
       '/media/displayIcons/user/me/upload',
       z.looseObject({ displayIcon: z.looseObject({ mediaId: z.string() }) }),
       {
         method: 'POST',
-        query: { autoConvert: true, filename: stripExtension(filename) },
+        query: { autoConvert: opts.autoConvert ?? true, filename: stripExtension(filename) },
         body: image,
         headers: { 'Content-Type': image.type || 'image/png' },
         retry: true,

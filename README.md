@@ -33,9 +33,10 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   processes, so a desktop app and a CLI agent can share one login.
 - **The skill ships with the server** over MCP (`skill://yoto-cards/SKILL.md`), and the
   essentials are repeated in the server's instructions for agents that don't load skills.
-- **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
+- **Icons for anything, still or animated.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
-  preview so the agent and the parent can see it before it goes on a track.
+  preview so the agent and the parent can see it before it goes on a track. Add a `motion` (bounce, wiggle,
+  float, pulse, twinkle, flip) for a looping 16x16 GIF the player animates.
 - **Suggestions for each child, privately.** A minimal profile (nickname, birth month, languages,
   interests, things to avoid) stays on your computer; `discover_content` searches in the child's
   languages, checks every show's real feed (language, length, still publishing, downloadable,
@@ -173,6 +174,8 @@ Every tool was run against a real account. Behaviour the docs don't spell out, c
 - Audio upload (PUT with the sniffed MIME type), transcoding, and SHA-256 dedupe work.
 - Refresh tokens rotate on every refresh, and the session renews automatically.
 - Emoji and hand-drawn 16x16 PNG icons upload and display; preview sheets match what is uploaded.
+- Animated 16x16 GIF icons upload with `autoConvert=false` and Yoto keeps every frame (served back as
+  `GIF89a`, though labelled `image/png`).
 - `read_feed` handles real feeds (440-episode show, Apple Podcasts link lookup), and episode links
   from podcast analytics services chain about six redirects before the audio, so up to 10 are followed,
   each re-checked by the network guard.
