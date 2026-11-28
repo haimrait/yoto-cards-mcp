@@ -1,5 +1,5 @@
 {
-  "name": "cards-for-yoto-mcp",
+  "name": "yoto-cards-mcp",
   "version": "0.1.0",
   "description": "An independent MCP server and agent skill for building and managing Yoto Make Your Own cards. Works with Yoto; not affiliated with Yoto.",
   "type": "module",
@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "bin": {
-    "cards-for-yoto-mcp": "dist/bin/cli.js"
+    "yoto-cards-mcp": "dist/bin/cli.js"
   },
   "files": [
     "dist",
@@ -43,5 +43,24 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "author": "Haim Raitsev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/haimrait/yoto-cards-mcp.git"
+  },
+  "homepage": "https://github.com/haimrait/yoto-cards-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/haimrait/yoto-cards-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "yoto",
+    "make-your-own",
+    "kids",
+    "podcasts",
+    "agent-skills"
+  ]
 }

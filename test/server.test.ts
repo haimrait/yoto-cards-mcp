@@ -270,12 +270,12 @@ describe('MCP server', () => {
     expect(text(result)).toMatch(/room for 0 more tracks/);
   });
 
-  it('serves the cards-for-yoto skill over MCP', async () => {
+  it('serves the yoto-cards skill over MCP', async () => {
     const { app } = await makeTestApp();
     const client = await modernClient(app);
     const skills = new SkillsClient(client);
     const { skills: entries } = await skills.list();
-    const entry = entries.find(e => e.frontmatter.name === 'cards-for-yoto');
+    const entry = entries.find(e => e.frontmatter.name === 'yoto-cards');
     expect(entry).toBeDefined();
     const manifest = await skills.read(entry!);
     expect(manifest.body).toMatch(/Ground rules/);

@@ -81,7 +81,7 @@ export async function labelsPdf(arts: LabelArt[], size: LabelSize): Promise<{ pd
   const layout = labelLayout(size);
   const doc = await PDFDocument.create();
   doc.setTitle('Yoto card labels');
-  doc.setCreator('cards-for-yoto-mcp (independent, works with Yoto)');
+  doc.setCreator('yoto-cards-mcp (independent, works with Yoto)');
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const pageW = A4_MM.width * PT_PER_MM;
   const pageH = A4_MM.height * PT_PER_MM;

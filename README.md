@@ -1,4 +1,4 @@
-# Cards for Yoto
+# Yoto Cards MCP
 
 An MCP server and agent skill for building and looking after **Yoto Make Your Own cards**
 by chatting with an AI agent: create cards from podcasts, files and streams, pick track
@@ -34,7 +34,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Painless sign-in.** PKCE with a loopback listener catches the approval, so nobody copies
   codes by hand. Yoto's single-use refresh tokens are rotated under a lock shared across
   processes, so a desktop app and a CLI agent can share one login.
-- **The skill ships with the server** over MCP (`skill://cards-for-yoto/SKILL.md`), and the
+- **The skill ships with the server** over MCP (`skill://yoto-cards/SKILL.md`), and the
   essentials are repeated in the server's instructions for agents that don't load skills.
 - **Icons for anything, still or animated.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
@@ -93,20 +93,27 @@ client at <https://dashboard.yoto.dev> and register the callback URL
 
 No terminal, and no Node to install: Claude Desktop runs the extension with its built-in Node.
 
-1. Get the `.mcpb` file (build it with `npm run extension`; it is written to `extension/out/`).
+1. Get the `.mcpb` file: in a copy of [the code](https://github.com/haimrait/yoto-cards-mcp), run
+   `npm install` and `npm run extension`; it is written to `extension/out/`.
 2. Double-click it, or drag it into **Settings → Extensions**.
 3. Paste your client ID, choose whether to use YouTube and player control, and install.
 4. Ask Claude to connect your Yoto account.
 
 Claude Desktop warns that the extension gets access to your computer and that Anthropic has not
 verified the developer. Expect it, and install only a file from a source you trust. YouTube audio still needs yt-dlp and Deno (below). If you added
-`cards-for-yoto` (or the earlier `yoto-cards`) to the app's config by hand before, remove that entry so the tools are not doubled.
+`yoto-cards` to the app's config by hand before, remove that entry so the tools are not doubled.
 
 ### Claude Code and other agents: from source
 
 Requires Node 22 or newer.
 
-1. **Build:**
+1. **Get the code and build it:**
+   ```bash
+   git clone https://github.com/haimrait/yoto-cards-mcp.git
+   ```
+   ```bash
+   cd yoto-cards-mcp
+   ```
    ```bash
    npm install
    ```
@@ -116,13 +123,13 @@ Requires Node 22 or newer.
 2. **Connect your agent.**
    - Claude Code:
      ```bash
-     claude mcp add cards-for-yoto -e YOTO_CLIENT_ID=your_client_id -- node "/absolute/path/to/dist/bin/cli.js"
+     claude mcp add yoto-cards -e YOTO_CLIENT_ID=your_client_id -- node "/absolute/path/to/dist/bin/cli.js"
      ```
    - Claude Desktop or another desktop agent's MCP config:
      ```json
      {
        "mcpServers": {
-         "cards-for-yoto": {
+         "yoto-cards": {
            "command": "node",
            "args": ["/absolute/path/to/dist/bin/cli.js"],
            "env": { "YOTO_CLIENT_ID": "your_client_id" }
@@ -179,7 +186,7 @@ Cards that follow a podcast with `auto_add: true` are updated by the `sync` comm
 once a day from your scheduler, for example with cron (`crontab -e`):
 
 ```
-0 7 * * * YOTO_CLIENT_ID=your_client_id /usr/local/bin/node "/absolute/path/to/dist/bin/cli.js" sync >> "$HOME/.cards-for-yoto-mcp/sync.log" 2>&1
+0 7 * * * YOTO_CLIENT_ID=your_client_id /usr/local/bin/node "/absolute/path/to/dist/bin/cli.js" sync >> "$HOME/.yoto-cards-mcp/sync.log" 2>&1
 ```
 
 `sync --dry-run` shows what it would add without changing anything. Each line of the log
@@ -191,7 +198,7 @@ says what was added, what failed, and whether a card is full.
 |---|---|---|
 | `YOTO_CLIENT_ID` | (none) | Public client ID; required to sign in |
 | `YOTO_REDIRECT_URI` | `http://127.0.0.1:8787/callback` | Must match the URL registered for the client |
-| `YOTO_DATA_DIR` | `~/.cards-for-yoto-mcp` | Tokens (file mode 600), backups, job records, temporary downloads |
+| `YOTO_DATA_DIR` | `~/.yoto-cards-mcp` | Tokens (file mode 600), backups, job records, temporary downloads |
 | `YOTO_ALLOW_LOCAL_FILES` | `true` | `false` accepts URLs only |
 | `YOTO_SCOPES` | `openid profile offline_access user:content:view user:content:manage user:icons:manage` | Requested Yoto scopes (Yoto only honours scopes requested explicitly) |
 | `YOTO_ALLOW_YOUTUBE` | same as `YOTO_ALLOW_LOCAL_FILES` | `false` hides `read_youtube` and refuses YouTube links |
@@ -230,7 +237,7 @@ src/
   storage/   JSON store (file for local, memory for tests) with a cross-process lock
   mcp/       server, tools, confirmations, responses
   bin/cli.ts stdio / http / login / status / logout
-skills/cards-for-yoto/SKILL.md + references, served over MCP
+skills/yoto-cards/SKILL.md + references, served over MCP
 ```
 
 ## Verified against the live Yoto API (2026-11-27)

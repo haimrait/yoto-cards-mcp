@@ -80,7 +80,7 @@ async function guardedFetch(rawUrl: string, opts: SourceOptions, accept: string)
       response = await undiciFetch(url, {
         redirect: 'manual',
         dispatcher: downloadAgent(opts.allowPrivateNetwork),
-        headers: { 'User-Agent': 'cards-for-yoto-mcp/0.1 (+independent tool that works with Yoto)', Accept: accept },
+        headers: { 'User-Agent': 'yoto-cards-mcp/0.1 (+independent tool that works with Yoto)', Accept: accept },
         signal: AbortSignal.timeout(20 * 60_000),
       });
     } catch (error) {

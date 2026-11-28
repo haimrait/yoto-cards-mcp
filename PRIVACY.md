@@ -1,6 +1,6 @@
 # Privacy
 
-Cards for Yoto is an independent, open-source tool that works with Yoto. It is not made by,
+Yoto Cards is an independent, open-source tool that works with Yoto. It is not made by,
 endorsed by, or affiliated with Yoto.
 
 It runs on your own computer. The project has no server of its own, no analytics and no
@@ -8,8 +8,8 @@ tracking, and its developer receives nothing about you, your family or your card
 
 ## Kept on your computer
 
-In the data folder, `~/.cards-for-yoto-mcp` (or `~/.yoto-cards-mcp` if you used the tool under
-its earlier name, or wherever `YOTO_DATA_DIR` points), readable only by your user account:
+In the data folder, `~/.yoto-cards-mcp` (or wherever `YOTO_DATA_DIR` points), readable only by your
+user account:
 
 - your Yoto sign-in (access and refresh tokens; never your password)
 - backups of your cards, taken before each change (25 per card)
@@ -50,4 +50,5 @@ read by the AI app you chat with, put nothing in them that you would not tell th
 
 ## Questions
 
-Open an issue on the project's GitHub page. Do not include personal or family details in it.
+Open an issue at <https://github.com/haimrait/yoto-cards-mcp/issues>. Do not include personal or
+family details in it.

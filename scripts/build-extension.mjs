@@ -78,6 +78,11 @@ const manifest = {
     'There is no server, analytics or tracking of our own; PRIVACY.md lists what goes where.\n\n' +
     'Independent project that works with Yoto. Not made by, endorsed by, or affiliated with Yoto.',
   author: { name: 'Haim Raitsev' },
+  repository: { type: 'git', url: pkg.repository.url.replace(/^git\+/, '') },
+  homepage: pkg.homepage,
+  documentation: pkg.homepage,
+  support: pkg.bugs.url,
+  privacy_policies: [`${pkg.repository.url.replace(/^git\+|\.git$/g, '')}/blob/main/PRIVACY.md`],
   license: pkg.license,
   keywords: ['yoto', 'kids', 'audio', 'podcasts', 'cards'],
   icon: 'icon.png',
