@@ -93,8 +93,9 @@ client at <https://dashboard.yoto.dev> and register the callback URL
 
 No terminal, and no Node to install: Claude Desktop runs the extension with its built-in Node.
 
-1. Get the `.mcpb` file: in a copy of [the code](https://github.com/haimrait/yoto-cards-mcp), run
-   `npm install` and `npm run extension`; it is written to `extension/out/`.
+1. Download the `.mcpb` file from the
+   [latest release](https://github.com/haimrait/yoto-cards-mcp/releases/latest). (Or build it
+   yourself with `npm install` and `npm run extension`; it is written to `extension/out/`.)
 2. Double-click it, or drag it into **Settings → Extensions**.
 3. Paste your client ID, choose whether to use YouTube and player control, and install.
 4. Ask Claude to connect your Yoto account.
