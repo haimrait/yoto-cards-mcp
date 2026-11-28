@@ -61,6 +61,11 @@ export const ConfirmRightsInput = z
   .optional()
   .describe('Only when the tracks include YouTube links: set true after the parent confirmed in this conversation that the family has the right to use that audio.');
 
+export const AllowDuplicatesInput = z
+  .boolean()
+  .optional()
+  .describe('Audio already on the card is normally skipped and reported. Set true only when the parent wants the same audio twice.');
+
 export const YOUTUBE_RIGHTS =
   'YouTube audio: only use videos the family has the right to use (their own, Creative Commons, or with the creator\'s permission).';
 
@@ -102,13 +107,18 @@ export function describeJob(job: JobRecord): { summary: string; data: Record<str
   let summary = `${STATUS_TEXT[job.status]}: ${job.summary}.`;
   if (job.status === 'running') summary += ` Call get_job with job_id "${job.jobId}" to check again; uploads can take a few minutes per track.`;
   if (job.error) summary += ` ${job.error.message}${job.error.hint ? ` ${job.error.hint}` : ''}`;
+  if (counts.duplicate) {
+    summary +=
+      ` ${counts.duplicate} not added because the same audio is already on the card (see items). ` +
+      'Tell the parent; if they really want it twice, call again with allow_duplicates: true.';
+  }
   return {
     summary,
     data: {
       jobId: job.jobId,
       status: job.status,
       progress: counts,
-      items: job.items.map(i => ({ item: i.index, title: i.title, status: i.status, ...(i.error ? { error: i.error } : {}), source: i.source })),
+      items: job.items.map(i => ({ item: i.index, title: i.title, status: i.status, ...(i.error ? { error: i.error } : {}), ...(i.note ? { note: i.note } : {}), source: i.source })),
       ...(job.result ? { result: job.result } : {}),
       updatedAt: job.updatedAt,
     },

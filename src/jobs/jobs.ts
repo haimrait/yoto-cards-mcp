@@ -5,7 +5,8 @@ import { describeError, UserFacingError } from '../util/errors.js';
 import { log } from '../util/log.js';
 
 export type JobStatus = 'running' | 'completed' | 'partial' | 'failed' | 'interrupted';
-export type ItemStatus = 'pending' | 'downloading' | 'uploading' | 'transcoding' | 'ready' | 'added' | 'failed';
+/** `duplicate`: the same audio is already on the card, so it was not added again. */
+export type ItemStatus = 'pending' | 'downloading' | 'uploading' | 'transcoding' | 'ready' | 'added' | 'duplicate' | 'failed';
 
 export interface JobItem {
   index: number;
@@ -13,6 +14,7 @@ export interface JobItem {
   title?: string;
   status: ItemStatus;
   error?: string;
+  note?: string;
 }
 
 export interface JobRecord {

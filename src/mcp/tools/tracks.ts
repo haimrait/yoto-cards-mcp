@@ -7,7 +7,7 @@ import { startAddTracks } from '../../jobs/tracks.js';
 import { approvePlan, canAskWithForm, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
-import { CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
+import { AllowDuplicatesInput, CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
 
 const TrackNumber = z.number().int().min(1).max(100);
 
@@ -20,18 +20,19 @@ export function registerTrackTools(server: McpServer, app: App): void {
       description:
         'Add one or more tracks to an existing card, in the order given. Audio is downloaded or read, checked to really be audio, uploaded and transcoded by Yoto in the background, ' +
         'then all tracks are written to the card in one change (so concurrent adds cannot overwrite each other). Tracks that fail are reported and the rest are still added. ' +
-        'Use stream_url instead of url for live or changing audio that should stream each time.',
+        'Audio already on the card is skipped and reported, unless allow_duplicates is true. Use stream_url instead of url for live or changing audio that should stream each time.',
       input: z.object({
         card_id: CardIdInput,
         tracks: z.array(TrackInput).min(1).max(100),
         position: TrackNumber.optional().describe('Insert before this track number. Default: at the end.'),
         normalize_volume: z.boolean().optional().describe('Ask Yoto to even out loudness while transcoding.'),
+        allow_duplicates: AllowDuplicatesInput,
         wait_seconds: WaitInput,
         confirm: ConfirmRightsInput,
       }),
       annotations: WRITE,
     },
-    async ({ card_id, tracks, position, normalize_volume, wait_seconds, confirm }, ctx) => {
+    async ({ card_id, tracks, position, normalize_volume, allow_duplicates, wait_seconds, confirm }, ctx) => {
       const requests = toTrackRequests(tracks);
       const youtube = hasYoutube(requests);
       if (youtube || canAskWithForm(server, ctx)) {
@@ -42,7 +43,7 @@ export function registerTrackTools(server: McpServer, app: App): void {
         if (!approval.confirmed) return approval.result;
       }
       const job = await startAddTracks(
-        { cards: app.cards, jobs: app.jobs, sourceOptions: app.sourceOptions, normalizeVolume: normalize_volume },
+        { cards: app.cards, jobs: app.jobs, sourceOptions: app.sourceOptions, normalizeVolume: normalize_volume, allowDuplicates: allow_duplicates },
         card_id,
         requests,
         position,

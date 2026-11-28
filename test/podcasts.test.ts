@@ -66,7 +66,7 @@ describe('podcast tools and automatic sync', () => {
     if (req.url?.endsWith('.mp3')) {
       const body = new Uint8Array(4096);
       body.set([0x49, 0x44, 0x33]);
-      body[100] = req.url.length; // a different file per episode
+      body.set(new TextEncoder().encode(req.url), 100); // a different file per episode
       return void res.writeHead(200, { 'content-type': 'audio/mpeg' }).end(body);
     }
     res.writeHead(404).end();

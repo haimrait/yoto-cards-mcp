@@ -16,6 +16,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **No half-written cards.** Tracks upload in parallel as a background job and are written
   to the card once, in order. Concurrent edits to one card are serialised, and each edit
   re-reads the latest card first, so changes made in the Yoto app are not overwritten.
+- **No accidental doubles.** Audio already on the card (or twice in one request) is recognised by
+  Yoto's own content hash and skipped with a note saying which track it matches, so a retried
+  request or a re-added file does not fill the card twice. `allow_duplicates` keeps a copy on purpose.
 - **Nothing is lost on round-trip.** Card fields the server doesn't know are kept as they are.
 - **Limits enforced before writing:** 100 tracks, 5 hours / 500 MB per card, 60 min / 100 MB per track.
 - **The parent sees the important moments themselves.** In apps that support MCP elicitation,

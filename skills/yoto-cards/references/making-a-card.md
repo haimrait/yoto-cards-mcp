@@ -82,6 +82,12 @@ minutes per long track is normal) and call `get_job` until the status is `comple
 - `failed`: nothing was changed on the card. Explain and offer the next step.
 - `interrupted`: the server stopped mid-job. `get_card` to see what is there, then add
   what is missing.
+- Items marked `duplicate` were not added because the same audio is already on the card
+  (the note says which track). Tell the parent in one line. Only if they want it twice
+  (a song repeated on purpose), add it again with `allow_duplicates: true`.
+
+Never call `add_tracks` again just because a job is slow: check it with `get_job`. Even so,
+a repeated request does not put the same audio on the card twice.
 
 ## 5. Finish the card
 
