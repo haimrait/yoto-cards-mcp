@@ -18,6 +18,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   re-reads the latest card first, so changes made in the Yoto app are not overwritten.
 - **Nothing is lost on round-trip.** Card fields the server doesn't know are kept as they are.
 - **Limits enforced before writing:** 100 tracks, 5 hours / 500 MB per card, 60 min / 100 MB per track.
+- **The parent sees the important moments themselves.** In apps that support MCP elicitation,
+  sign-in opens the real Yoto page through the app (the link never passes through the chat),
+  and the upload plan is shown as a form before anything uploads.
 - **Confirmations the agent can't fake.** Deleting, removing tracks, restoring and replacing
   covers ask the parent through a form when the client supports it (MCP elicitation, both
   protocol versions); otherwise the agent must ask in chat and pass `confirm: true`.
@@ -33,6 +36,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
   preview so the agent and the parent can see it before it goes on a track.
+- **Cover designs to choose from.** `design_cover` builds three different layouts around the
+  show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
+  included) and emoji from the content, and returns them as one numbered preview.
 - **Podcasts in one step.** `read_feed` takes a feed, an Apple Podcasts link or a show's website and
   returns clean episodes plus a plan of how many cards they need within Yoto's limits.
 - **Readable errors.** Every failure comes back with a stable code and a "What to do" line.
@@ -46,7 +52,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Tracks | `add_tracks`, `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` |
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
 | Podcasts | `read_feed` |
-| Art | `search_icons`, `make_icon`, `set_track_icons`, `set_cover` |
+| Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on

@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 
-import type { McpServer } from '@modelcontextprotocol/server';
+import { inputRequired, inputResponse, type McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import type { App } from '../../app.js';
+import { canOpenUrl } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
 
@@ -85,8 +86,36 @@ export function registerAccountTools(server: McpServer, app: App): void {
       }),
       annotations: WRITE,
     },
-    async ({ open_browser, wait_seconds }) => {
-      const started = await app.signIn.begin();
+    async ({ open_browser, wait_seconds }, ctx) => {
+      // Where the client can open links itself, it shows the parent the real Yoto address and
+      // asks before opening it; the link never passes through the conversation.
+      let started: Awaited<ReturnType<typeof app.signIn.begin>> | undefined;
+      if (canOpenUrl(server, ctx)) {
+        const answer = inputResponse(ctx.mcpReq.inputResponses, 'signin');
+        if (answer.kind === 'elicit') {
+          if (answer.action !== 'accept') return ok('The parent did not open the Yoto sign-in, so nothing changed. Call sign_in again when they are ready.');
+          // The state only says which pending sign-in to wait for; the PKCE verifier never leaves the server.
+          const state = ctx.mcpReq.requestState<string>();
+          if (state) await app.signIn.wait(state, (wait_seconds ?? 45) * 1000);
+          const status = await app.tokens.status();
+          if (status.signedIn) return signedInResult(app);
+          return ok('Still waiting for the parent to approve on the Yoto page. Once they have, call account_status to confirm.');
+        }
+        started = await app.signIn.begin();
+        if (started.listening) {
+          return inputRequired({
+            requestState: started.state,
+            inputRequests: {
+              signin: inputRequired.elicitUrl({
+                message: 'Sign in to your Yoto account and approve access for this independent tool (it is not made by Yoto).',
+                url: started.url,
+              }),
+            },
+          });
+        }
+      }
+
+      started ??= await app.signIn.begin();
       if (open_browser) openInBrowser(started.url);
       const instructions = started.listening
         ? 'Ask the parent to open the link and approve. When they see "Signed in to Yoto" they can close the tab.'

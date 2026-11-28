@@ -4,6 +4,7 @@ import * as z from 'zod/v4';
 import type { App } from '../../app.js';
 import { setTrackIcon } from '../../cards/edit.js';
 import { normalizeIconRef, searchIcons } from '../../cards/icons.js';
+import { COVER_STYLES, coverPreview, renderCovers } from '../../covers/design.js';
 import { DRAFT_PREFIX } from '../../icons/drafts.js';
 import { emojiToIcon } from '../../icons/emoji.js';
 import { gridFromImage, iconPng, previewSheet, renderGrid } from '../../icons/grid.js';
@@ -142,28 +143,90 @@ export function registerArtTools(server: McpServer, app: App): void {
 
   defineTool(
     server,
+    'design_cover',
+    {
+      title: 'Design cover options',
+      description:
+        'Design cover options for a card and SEE them before anything is uploaded. Builds up to three really different layouts ' +
+        '(poster, framed, playful) around the show\'s own artwork (pass its image, e.g. the show image from read_feed), ' +
+        'in colours taken from that artwork, with the title in plain readable text (Hebrew and other right-to-left text work) ' +
+        'and a few emoji decorations drawn from the content. Without artwork, `hero_emoji` becomes the main picture. ' +
+        'Returns one preview image with the options numbered and a "cover:…" value per option for set_cover. ' +
+        'Show the preview to the parent and let them pick a number.',
+      input: z.object({
+        title: z.string().min(1).max(80).describe('Usually the card title, in the content\'s own language.'),
+        subtitle: z.string().max(80).optional().describe('Optional second line, e.g. "Season 1" or "Episodes 1-16". Keep it in one language.'),
+        artwork_url: z.string().optional().describe('Link to the show\'s own picture (podcast or album art).'),
+        artwork_path: z.string().optional().describe('Absolute path to a picture on this computer (local use only).'),
+        hero_emoji: z.string().max(32).optional().describe('Main picture when there is no artwork, e.g. "🦖".'),
+        decorations: z.array(z.string().max(32)).max(6).optional().describe('Up to 6 emoji for things that happen in the content, e.g. ["🐙", "🌊", "⭐"].'),
+        styles: z.array(z.enum(COVER_STYLES)).min(1).max(3).optional().describe('Which layouts to make (default: all three).'),
+        accent_color: z.string().optional().describe('Override the main colour, e.g. "#7b1fa2".'),
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, styles, accent_color }) => {
+      let artwork: { bytes: Uint8Array; mimeType: string } | undefined;
+      if (artwork_url || artwork_path) {
+        const image = await prepareImage(imageSource({ image_url: artwork_url, image_path: artwork_path }, 'Artwork'), app.sourceOptions);
+        artwork = { bytes: new Uint8Array(await image.blob.arrayBuffer()), mimeType: image.blob.type };
+      }
+      const covers = await renderCovers(
+        {
+          title,
+          ...(subtitle ? { subtitle } : {}),
+          ...(artwork ? { artwork } : {}),
+          ...(hero_emoji ? { heroEmoji: hero_emoji } : {}),
+          ...(decorations ? { decorations } : {}),
+          ...(accent_color ? { colors: { accent: accent_color } } : {}),
+        },
+        styles ?? COVER_STYLES,
+        app.emojiSource,
+      );
+      const options = [];
+      for (const [i, cover] of covers.entries()) {
+        const draft = await app.coverDrafts.save(cover.png, cover.style, title);
+        options.push({ option: i + 1, style: cover.style, cover: `cover:${draft.draftId}` });
+      }
+      const summary =
+        `${options.length} cover option(s), numbered in the preview. Check that the title reads clearly and the picture is right, ` +
+        'show the parent, and pass the chosen "cover:…" value to set_cover.' +
+        (artwork ? '' : ' (No artwork was given: covers use emoji; the show\'s own picture usually looks better.)');
+      return okWithImage(summary, Buffer.from(coverPreview(covers)), options);
+    },
+  );
+
+  defineTool(
+    server,
     'set_cover',
     {
       title: 'Set card cover',
       description:
-        'Upload an image as the card\'s cover in the Yoto app (portrait, about 638x1011 for most cards; Yoto crops to fit). ' +
+        'Set the card\'s cover in the Yoto app: either `cover` (a "cover:…" value from design_cover) or an image to upload ' +
+        '(portrait, about 638x1011 for most cards; Yoto crops to fit). ' +
         'If the card already has a cover, the parent is asked to confirm replacing it; the old one stays in the backup.',
       input: z.object({
         card_id: CardIdInput,
+        cover: z.string().optional().describe('A "cover:…" value from design_cover.'),
         ...ImageInput,
         cover_type: z.enum(COVER_TYPES).optional().describe('Shapes the crop: "default" (portrait), "podcast"/"radio" (square), "myo".'),
         confirm: z.boolean().optional().describe('Only set true after the parent explicitly agreed to replace the existing cover.'),
       }),
       annotations: WRITE,
     },
-    async ({ card_id, image_url, image_path, cover_type, confirm }, ctx) => {
-      const source = imageSource({ image_url, image_path }, 'Cover');
+    async ({ card_id, cover, image_url, image_path, cover_type, confirm }, ctx) => {
+      if ([cover, image_url, image_path].filter(Boolean).length !== 1) {
+        throw new UserFacingError('bad_cover', 'Give exactly one of cover, image_url or image_path.');
+      }
+      const draft = cover ? await app.coverDrafts.get(cover) : undefined;
       const card = await app.cards.get(card_id);
       if (card.metadata.cover?.imageL) {
         const decision = confirmAction(server, ctx, `Replace the current cover of "${card.title}"? The old cover is kept in a backup.`, confirm);
         if (!decision.confirmed) return decision.result;
       }
-      const image = await prepareImage(source, app.sourceOptions);
+      const image = draft
+        ? { blob: new Blob([new Uint8Array(Buffer.from(draft.pngBase64, 'base64'))], { type: 'image/png' }), filename: `cover-${draft.draftId}.png` }
+        : await prepareImage(imageSource({ image_url, image_path }, 'Cover'), app.sourceOptions);
       const coverUrl = await app.client.uploadCover({ image: image.blob, filename: image.filename }, cover_type ?? 'default');
       const { backup } = await app.cards.update(card_id, 'before changing the cover', current => ({
         ...current,

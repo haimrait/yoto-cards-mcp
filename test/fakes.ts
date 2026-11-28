@@ -38,7 +38,7 @@ export class FakeYoto {
       const form = new URLSearchParams(String(init.body));
       if (form.get('grant_type') === 'authorization_code') {
         return form.get('code') === 'good-code'
-          ? json(200, { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, scope: 'openid offline_access user:content:manage' })
+          ? json(200, { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, scope: 'user:content:view user:content:manage user:icons:manage offline_access' })
           : json(400, { error: 'invalid_grant', error_description: 'bad code' });
       }
       this.refreshCalls++;

@@ -46,6 +46,27 @@ export function toTrackRequests(items: TrackInputT[]): TrackRequest[] {
   });
 }
 
+/** "1. Title (example.com)" lines for a plan the parent approves; long lists are shortened. */
+export function planLines(requests: TrackRequest[], max = 12): string {
+  const label = (r: TrackRequest): string => {
+    if ('stream' in r) return `${r.title} (stream from ${hostOf(r.stream.url)})`;
+    const where = 'url' in r.source ? hostOf(r.source.url) : 'this computer';
+    const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : r.source.path.split('/').pop());
+    return `${name} (${where})`;
+  };
+  const lines = requests.slice(0, max).map((r, i) => `${i + 1}. ${label(r)}`);
+  if (requests.length > max) lines.push(`…and ${requests.length - max} more`);
+  return lines.join('\n');
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'a link';
+  }
+}
+
 const STATUS_TEXT: Record<JobRecord['status'], string> = {
   running: 'Still working',
   completed: 'Done',

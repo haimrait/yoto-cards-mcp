@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { CardService } from './cards/service.js';
 import type { Config } from './config.js';
+import { CoverDrafts } from './covers/drafts.js';
 import { IconDrafts } from './icons/drafts.js';
 import { cachedNotoSource, type SvgSource } from './icons/emoji.js';
 import { JobManager } from './jobs/jobs.js';
@@ -22,6 +23,7 @@ export interface App {
   signIn: SignInCoordinator;
   sourceOptions: SourceOptions;
   iconDrafts: IconDrafts;
+  coverDrafts: CoverDrafts;
   emojiSource: SvgSource;
 }
 
@@ -44,6 +46,7 @@ export function createApp(config: Config, overrides: { store?: Store; fetch?: Fe
       allowPrivateNetwork: config.allowPrivateNetwork,
     },
     iconDrafts: new IconDrafts(store),
+    coverDrafts: new CoverDrafts(store),
     emojiSource: overrides.emojiSource ?? cachedNotoSource(join(config.dataDir, 'cache', 'noto-emoji')),
   };
 }

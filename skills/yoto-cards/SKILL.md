@@ -20,7 +20,10 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 - **Look before you ask.** Use `account_status`, `list_cards` and `get_card` to find out
   what you can, instead of asking.
 - **Plan, show, then act.** Before anything that uploads or changes a card, show a short
-  numbered table (title, length if known, where it comes from) and wait for a yes.
+  numbered table (title, length if known, where it comes from) and wait for a yes. Apps
+  that support forms also show the parent the plan from `create_card` / `add_tracks`
+  before anything uploads; a "did not confirm" answer means they said no, so ask what to
+  change.
 - **One question at a time**, in plain words. No jargon like "MCP", "token", "transcode".
 - **Respect the limits up front.** A card holds 100 tracks and 5 hours (500 MB); one
   track at most 60 minutes (100 MB). If the content does not fit, propose the split
@@ -40,9 +43,10 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 1. `account_status`.
    - "YOTO_CLIENT_ID is not configured": read [references/setup.md](references/setup.md)
      and walk the parent through it.
-   - "Not signed in": call `sign_in`. Before they open the link, tell them it is Yoto's own
-     login page and they will be asked to allow access. Afterwards confirm with
-     `account_status`.
+   - "Not signed in": call `sign_in`. Many apps then show the parent the Yoto link
+     themselves and ask before opening it; otherwise the tool returns the link to pass on.
+     Either way, tell them it is Yoto's own login page and they will be asked to allow
+     access. Afterwards confirm with `account_status`.
 2. Then go straight to what they asked for. Do not narrate setup that was already done.
 
 ## The main jobs
@@ -53,7 +57,8 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 | Make a new card from files or links | Plan → `create_card` with tracks → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Find good audio for an age or interest | Search, check, propose | [finding-audio.md](references/finding-audio.md) |
 | Add more episodes or songs to a card | `get_card` → plan → `add_tracks` → `get_job` | [making-a-card.md](references/making-a-card.md) |
-| Give tracks icons, or a card a cover | `search_icons`, else `make_icon` → `set_track_icons`; `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
+| Give tracks icons | `search_icons`, else `make_icon` → `set_track_icons` | [icons-and-covers.md](references/icons-and-covers.md) |
+| Give a card a cover | `design_cover` → parent picks a number → `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Fix titles, order, or remove tracks | `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Undo a change or bring back a card | `list_backups` → `restore_card` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Something failed | Read the tool's "What to do" line first | [troubleshooting.md](references/troubleshooting.md) |

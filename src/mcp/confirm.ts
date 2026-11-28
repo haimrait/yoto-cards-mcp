@@ -28,7 +28,23 @@ export function canAskWithForm(server: McpServer, ctx: ServerContext): boolean {
   return Object.keys(elicitation).length === 0 || 'form' in elicitation;
 }
 
+/** True when the client can open a link for the parent itself (elicitation, URL mode). */
+export function canOpenUrl(server: McpServer, ctx: ServerContext): boolean {
+  const elicitation = clientCapabilities(server, ctx)?.elicitation as Record<string, unknown> | undefined;
+  return Boolean(elicitation && 'url' in elicitation);
+}
+
 export type Confirmation = { confirmed: true } | { confirmed: false; result: CallToolResult | InputRequiredResult };
+
+/**
+ * Shows the parent a plan to approve when the client can show a form, and
+ * otherwise lets the call through: for non-destructive work the skill's
+ * "show the plan in chat first" rule is the fallback.
+ */
+export function approvePlan(server: McpServer, ctx: ServerContext, message: string): Confirmation {
+  if (!canAskWithForm(server, ctx)) return { confirmed: true };
+  return confirmAction(server, ctx, message, undefined);
+}
 
 /**
  * Gets the parent's go-ahead for something destructive.

@@ -37,13 +37,26 @@ and detailed pictures turn to mush. Prefer the steps above.
 
 ## Covers (what the Yoto app shows)
 
-The cover is the picture on the card in the parent's app.
+The cover is the picture on the card in the parent's app, and what gets printed on a
+sticker. Children's covers are colourful, cheerful and easy to read.
 
-- **Best:** the show's or album's own artwork, so the card looks like what the child
-  already knows. `read_feed` returns the show's image; pass it as `image_url`.
-- **Shape:** most cards are portrait, about 638 x 1011; use `cover_type: "podcast"` for
-  square podcast art so Yoto crops it correctly.
-- **Replacing a cover** asks the parent to confirm; the old one stays in the backup.
+1. **Find the real picture.** The show's or album's own artwork makes the card look like
+   what the child already knows: `read_feed` returns the show's `image`; for music, the
+   album art. Never redraw someone's artwork; put the real one on the cover.
+2. **Pick 3-5 things from the content** for decorations, as emoji: the octopus, the
+   rocket, the moon from the episodes ("🐙", "🚀", "🌙"), not generic filler.
+3. **`design_cover`** with `title` (the card title, in its own language), an optional
+   `subtitle` in one language ("Season 1", "Episodes 1-16"), `artwork_url`, and
+   `decorations`. Without artwork, give a `hero_emoji` as the main picture. It returns
+   three different layouts (poster, framed, playful) in one numbered preview.
+4. **Look at the preview yourself first**: is the title readable, the picture right, the
+   colours cheerful? Then show it to the parent and ask for a number. Change the accent with
+   `accent_color` if they want another colour.
+5. **`set_cover`** with the chosen `cover: "cover:…"`. Replacing an existing cover asks
+   the parent to confirm; the old one stays in the backup.
 
-If the parent wants a printed sticker for the physical card, the cover image is the thing
-to print: a card is 54 x 85.6 mm.
+Uploading a ready-made image as the cover (`image_url` / `image_path`) also works: most
+cards are portrait, about 638 x 1011; use `cover_type: "podcast"` for square art.
+
+If the parent wants a printed sticker for the physical card, the cover is the thing to
+print: a card is 54 x 85.6 mm.

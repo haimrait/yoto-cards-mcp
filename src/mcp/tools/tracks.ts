@@ -4,10 +4,10 @@ import * as z from 'zod/v4';
 import type { App } from '../../app.js';
 import { moveTrack, removeTracks, renameTrack, reorderTracks, summarizeCard } from '../../cards/edit.js';
 import { startAddTracks } from '../../jobs/tracks.js';
-import { confirmAction } from '../confirm.js';
+import { approvePlan, canAskWithForm, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
-import { CardIdInput, describeJob, toTrackRequests, TrackInput, WaitInput } from './shared.js';
+import { CardIdInput, describeJob, planLines, toTrackRequests, TrackInput, WaitInput } from './shared.js';
 
 const TrackNumber = z.number().int().min(1).max(100);
 
@@ -30,11 +30,18 @@ export function registerTrackTools(server: McpServer, app: App): void {
       }),
       annotations: WRITE,
     },
-    async ({ card_id, tracks, position, normalize_volume, wait_seconds }) => {
+    async ({ card_id, tracks, position, normalize_volume, wait_seconds }, ctx) => {
+      const requests = toTrackRequests(tracks);
+      if (canAskWithForm(server, ctx)) {
+        const card = await app.cards.get(card_id);
+        const where = position ? `before track ${position}` : 'at the end';
+        const approval = approvePlan(server, ctx, `Add ${requests.length} track(s) to "${card.title}" (${where})?\n${planLines(requests)}`);
+        if (!approval.confirmed) return approval.result;
+      }
       const job = await startAddTracks(
         { cards: app.cards, jobs: app.jobs, sourceOptions: app.sourceOptions, normalizeVolume: normalize_volume },
         card_id,
-        toTrackRequests(tracks),
+        requests,
         position,
       );
       const latest = (await app.jobs.wait(job.jobId, (wait_seconds ?? 25) * 1000)) ?? job;
