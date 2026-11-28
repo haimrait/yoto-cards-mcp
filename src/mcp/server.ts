@@ -13,6 +13,7 @@ import { registerArtTools } from './tools/art.js';
 import { registerBackupTools } from './tools/backups.js';
 import { registerCardTools } from './tools/cards.js';
 import { registerFeedTools } from './tools/feeds.js';
+import { registerLabelTools } from './tools/labels.js';
 import { registerPodcastTools } from './tools/podcasts.js';
 import { registerTrackTools } from './tools/tracks.js';
 
@@ -71,6 +72,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerArtTools(server, app);
   registerFeedTools(server, app);
   registerPodcastTools(server, app);
+  registerLabelTools(server, app);
   registerBackupTools(server, app);
   skills?.attach(server);
   return server;

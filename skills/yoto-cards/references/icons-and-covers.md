@@ -58,5 +58,19 @@ sticker. Children's covers are colourful, cheerful and easy to read.
 Uploading a ready-made image as the cover (`image_url` / `image_path`) also works: most
 cards are portrait, about 638 x 1011; use `cover_type: "podcast"` for square art.
 
-If the parent wants a printed sticker for the physical card, the cover is the thing to
-print: a card is 54 x 85.6 mm.
+## Printed stickers for the physical cards
+
+`make_labels` lays covers out on an A4 PDF at real card size: 52 x 83.6 mm by default
+(1 mm inside the 54 x 85.6 mm card, forgiving when sticking by hand; `size: "exact"` for full
+size), rounded corners, a grey line to cut along, 9 per page. It returns a picture of the
+first page and saves the PDF (by default to the Downloads folder).
+
+1. Ask which cards, and whether they want more than one copy of any. `list_cards` shows
+   which have a cover; a card without one needs `design_cover` + `set_cover` first (or pass
+   the chosen design straight to `make_labels` as `cover`).
+2. If the last page has room left (the result says how many), mention it: more cards fit on
+   that page at no extra paper.
+3. Tell the parent how to print, every time: **100% / "Actual size", never "Fit to page"**
+   (or the stickers come out the wrong size); A4 sticker paper, matte is easiest to print on
+   and survives small hands; the printer's rear or manual feed for thick paper. Not sure?
+   Print once on plain paper and hold it against a card.

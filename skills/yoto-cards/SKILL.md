@@ -60,6 +60,7 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 | Keep a podcast card up to date | `follow_podcast` → later `podcast_updates` / `add_new_episodes` | [making-a-card.md](references/making-a-card.md) |
 | Give tracks icons | `search_icons`, else `make_icon` → `set_track_icons` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Give a card a cover | `design_cover` → parent picks a number → `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
+| Print stickers for the physical cards | `make_labels` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Fix titles, order, or remove tracks | `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Undo a change or bring back a card | `list_backups` → `restore_card` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Something failed | Read the tool's "What to do" line first | [troubleshooting.md](references/troubleshooting.md) |

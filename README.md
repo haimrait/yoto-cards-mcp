@@ -36,6 +36,8 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
   preview so the agent and the parent can see it before it goes on a track.
+- **Stickers for the physical cards.** `make_labels` prints covers on an A4 PDF at real card size
+  (rounded corners, cut lines, 9 per page), with a preview of the page.
 - **Podcast cards that keep up.** A card can follow its podcast: new episodes are found by date
   and added once each, oldest first, as far as the card's limits allow; old gaps are never
   refilled, and a full card is reported instead of squeezed. Optionally fully automatic.
@@ -56,6 +58,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
 | Podcasts | `read_feed`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
 | Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
+| Print | `make_labels` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on
