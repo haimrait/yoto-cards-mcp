@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { CardService } from './cards/service.js';
 import type { Config } from './config.js';
 import { CoverDrafts } from './covers/drafts.js';
+import { appleSearch, type PodcastSearch } from './discovery/discover.js';
 import { IconDrafts } from './icons/drafts.js';
 import { cachedNotoSource, type SvgSource } from './icons/emoji.js';
 import { JobManager } from './jobs/jobs.js';
 import type { SourceOptions } from './media/source.js';
+import { Profiles } from './profiles/profiles.js';
 import { FileStore, type Store } from './storage/store.js';
 import { type FetchFn, TokenManager } from './yoto/auth.js';
 import { YotoClient } from './yoto/client.js';
@@ -25,9 +27,11 @@ export interface App {
   iconDrafts: IconDrafts;
   coverDrafts: CoverDrafts;
   emojiSource: SvgSource;
+  profiles: Profiles;
+  podcastSearch: PodcastSearch;
 }
 
-export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource } = {}): App {
+export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch } = {}): App {
   const store = overrides.store ?? new FileStore(config.dataDir);
   const fetchFn = overrides.fetch ?? fetch;
   const tokens = new TokenManager(config, store, fetchFn);
@@ -48,5 +52,7 @@ export function createApp(config: Config, overrides: { store?: Store; fetch?: Fe
     iconDrafts: new IconDrafts(store),
     coverDrafts: new CoverDrafts(store),
     emojiSource: overrides.emojiSource ?? cachedNotoSource(join(config.dataDir, 'cache', 'noto-emoji')),
+    profiles: new Profiles(store),
+    podcastSearch: overrides.podcastSearch ?? appleSearch({ allowPrivateNetwork: config.allowPrivateNetwork }),
   };
 }

@@ -29,6 +29,13 @@ describe('parseFeed', () => {
     expect(episodes[2]!.seconds).toBe(3665);
   });
 
+  it('keeps titles on one line', () => {
+    const messy = FEED.replace('<title>Animal Facts for Kids</title>', '<title>Animal Facts\n   for Kids</title>').replace('<title>Hello Whales</title>', '<title>Hello\t\tWhales </title>');
+    const { show, episodes } = parseFeed(messy, 'x');
+    expect(show.title).toBe('Animal Facts for Kids');
+    expect(episodes.map(e => e.title)).toContain('Hello Whales');
+  });
+
   it('refuses Atom feeds, entity tricks and non-feeds with clear reasons', () => {
     expect(() => parseFeed('<feed xmlns="http://www.w3.org/2005/Atom"><entry/></feed>', 'x')).toThrow(/Atom feed/);
     expect(() => parseFeed('<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa">]><rss/>', 'x')).toThrow(/entities/);

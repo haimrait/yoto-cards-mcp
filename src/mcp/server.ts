@@ -15,6 +15,7 @@ import { registerCardTools } from './tools/cards.js';
 import { registerFeedTools } from './tools/feeds.js';
 import { registerLabelTools } from './tools/labels.js';
 import { registerPodcastTools } from './tools/podcasts.js';
+import { registerProfileTools } from './tools/profiles.js';
 import { registerTrackTools } from './tools/tracks.js';
 
 export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.1.0' } as const;
@@ -33,6 +34,7 @@ Rules:
 - Every change is backed up automatically; list_backups and restore_card undo mistakes.
 - Destructive actions (delete_card, remove_tracks, restore_card, replacing a cover) ask the parent to confirm. Never set confirm: true unless the parent clearly agreed in this conversation.
 - Use audio the family owns or that is published for download (podcast feeds, the creator's own files, open archives).
+- Child profiles hold as little as possible (nickname, birth month and year, languages, interests) and stay on this computer; never store surnames, schools or other identifying details.
 - After changes, remind the parent to sync the player if they do not see them.
 If the yoto-cards skill is available, load it for the step-by-step workflows.`;
 
@@ -73,6 +75,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerFeedTools(server, app);
   registerPodcastTools(server, app);
   registerLabelTools(server, app);
+  registerProfileTools(server, app);
   registerBackupTools(server, app);
   skills?.attach(server);
   return server;

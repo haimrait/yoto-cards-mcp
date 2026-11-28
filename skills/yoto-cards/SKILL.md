@@ -55,7 +55,7 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 |---|---|---|
 | Make a card from a podcast | `read_feed` → plan → `create_card` with the episodes' audio links → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Make a new card from files or links | Plan → `create_card` with tracks → `get_job` | [making-a-card.md](references/making-a-card.md) |
-| Find good audio for an age or interest | Search, check, propose | [finding-audio.md](references/finding-audio.md) |
+| Find good audio for a child | Profile (`save_child_profile`) → `discover_content` → judge → propose → `record_suggestion` | [finding-audio.md](references/finding-audio.md) |
 | Add more episodes or songs to a card | `get_card` → plan → `add_tracks` → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Keep a podcast card up to date | `follow_podcast` → later `podcast_updates` / `add_new_episodes` | [making-a-card.md](references/making-a-card.md) |
 | Give tracks icons | `search_icons`, else `make_icon` → `set_track_icons` | [icons-and-covers.md](references/icons-and-covers.md) |

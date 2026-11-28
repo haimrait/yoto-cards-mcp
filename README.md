@@ -36,6 +36,10 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
   preview so the agent and the parent can see it before it goes on a track.
+- **Suggestions for each child, privately.** A minimal profile (nickname, birth month, languages,
+  interests, things to avoid) stays on your computer; `discover_content` searches in the child's
+  languages, checks every show's real feed (language, length, still publishing, downloadable,
+  not explicit) and never suggests a show twice. Only the search words leave the computer.
 - **Stickers for the physical cards.** `make_labels` prints covers on an A4 PDF at real card size
   (rounded corners, cut lines, 9 per page), with a preview of the page.
 - **Podcast cards that keep up.** A card can follow its podcast: new episodes are found by date
@@ -59,6 +63,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Podcasts | `read_feed`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
 | Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Print | `make_labels` |
+| Children | `save_child_profile`, `list_child_profiles`, `delete_child_profile`, `discover_content`, `record_suggestion` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on

@@ -95,6 +95,9 @@ export function parseDuration(value: string | undefined): number | undefined {
 
 const int = (v: string | undefined) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
 
+/** Titles are shown on one line: feeds sometimes put line breaks or runs of spaces in them. */
+const oneLine = (value: string | undefined) => value?.replace(/\s+/g, ' ').trim() || undefined;
+
 export function parseFeed(xml: string, feedUrl: string): Feed {
   if (/<!ENTITY/i.test(xml.slice(0, 5000))) throw new UserFacingError('bad_feed', 'That feed declares XML entities, which are not accepted.');
   let doc: Node;
@@ -113,7 +116,7 @@ export function parseFeed(xml: string, feedUrl: string): Feed {
   if (!channel) throw new UserFacingError('bad_feed', 'That address did not return a podcast (RSS) feed.');
 
   const show: Show = {
-    title: text(channel.title) ?? 'Untitled podcast',
+    title: oneLine(text(channel.title)) ?? 'Untitled podcast',
     feedUrl,
     ...optional('author', text(channel['itunes:author']) ?? text(channel.author) ?? text(channel['managingEditor'])),
     ...optional('description', plainText(text(channel.description) ?? text(channel['itunes:summary']), 400)),
@@ -132,7 +135,7 @@ export function parseFeed(xml: string, feedUrl: string): Feed {
     const transcript = transcripts.find(t => /text\/(plain|vtt)|srt|json/.test(text(t['@_type']) ?? '')) ?? transcripts[0];
     const explicit = text(item['itunes:explicit'])?.toLowerCase();
     return {
-      title: text(item.title) ?? text(item['itunes:title']) ?? 'Untitled episode',
+      title: oneLine(text(item.title) ?? text(item['itunes:title'])) ?? 'Untitled episode',
       kind: type === 'trailer' ? 'trailer' : type === 'bonus' ? 'bonus' : 'full',
       ...optional('guid', text(item.guid)),
       ...optional('published', date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined),
