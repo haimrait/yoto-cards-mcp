@@ -96,7 +96,17 @@ function failedSummary(ctx: JobContext) {
   return ctx.record.items.filter(i => i.status === 'failed').map(i => ({ item: i.index, source: i.source, error: i.error }));
 }
 
-export async function startAddTracks(deps: TrackDeps, cardId: string, requests: TrackRequest[], position?: number): Promise<JobRecord> {
+/** Which requests (by index) ended up on the card, reported once the card write succeeded. */
+export type OnFinished = (outcome: { added: number[]; failed: { index: number; error: string }[] }) => Promise<void>;
+
+function outcomeOf(ctx: JobContext) {
+  return {
+    added: ctx.record.items.filter(i => i.status === 'added').map(i => i.index - 1),
+    failed: ctx.record.items.filter(i => i.status === 'failed').map(i => ({ index: i.index - 1, error: i.error ?? 'failed' })),
+  };
+}
+
+export async function startAddTracks(deps: TrackDeps, cardId: string, requests: TrackRequest[], position?: number, onFinished?: OnFinished): Promise<JobRecord> {
   const current = await deps.cards.get(cardId);
   const room = CARD_LIMITS.maxTracks - current.content.chapters.length;
   if (requests.length > room) {
@@ -108,6 +118,7 @@ export async function startAddTracks(deps: TrackDeps, cardId: string, requests: 
     if (chapters.length === 0) throw new UserFacingError('nothing_added', 'None of the tracks could be prepared, so the card was not changed.');
     const { card, backup } = await deps.cards.update(cardId, `before adding ${chapters.length} track(s)`, latest => insertTracks(latest, chapters, position));
     const added = markAdded(ctx);
+    await onFinished?.(outcomeOf(ctx));
     return { cardId: card.cardId, title: card.title, tracksAdded: added, totalTracks: card.content.chapters.length, backupId: backup.backupId, failed: failedSummary(ctx) };
   });
 }

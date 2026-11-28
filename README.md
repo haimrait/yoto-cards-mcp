@@ -36,6 +36,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Icons for anything.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
   preview so the agent and the parent can see it before it goes on a track.
+- **Podcast cards that keep up.** A card can follow its podcast: new episodes are found by date
+  and added once each, oldest first, as far as the card's limits allow; old gaps are never
+  refilled, and a full card is reported instead of squeezed. Optionally fully automatic.
 - **Cover designs to choose from.** `design_cover` builds three different layouts around the
   show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
   included) and emoji from the content, and returns them as one numbered preview.
@@ -51,7 +54,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Cards | `list_cards`, `get_card`, `create_card`, `update_card_details`, `delete_card` |
 | Tracks | `add_tracks`, `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` |
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
-| Podcasts | `read_feed` |
+| Podcasts | `read_feed`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
 | Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Undo | `list_backups`, `restore_card` |
 
@@ -94,6 +97,18 @@ Requires Node 22 or newer.
    ```bash
    YOTO_CLIENT_ID=your_client_id node dist/bin/cli.js login
    ```
+
+### Automatic podcast updates (optional)
+
+Cards that follow a podcast with `auto_add: true` are updated by the `sync` command. Run it
+once a day from your scheduler, for example with cron (`crontab -e`):
+
+```
+0 7 * * * YOTO_CLIENT_ID=your_client_id /usr/local/bin/node "/absolute/path/to/dist/bin/cli.js" sync >> "$HOME/.yoto-cards-mcp/sync.log" 2>&1
+```
+
+`sync --dry-run` shows what it would add without changing anything. Each line of the log
+says what was added, what failed, and whether a card is full.
 
 ### Configuration
 

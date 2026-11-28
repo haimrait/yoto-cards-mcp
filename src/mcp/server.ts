@@ -13,6 +13,7 @@ import { registerArtTools } from './tools/art.js';
 import { registerBackupTools } from './tools/backups.js';
 import { registerCardTools } from './tools/cards.js';
 import { registerFeedTools } from './tools/feeds.js';
+import { registerPodcastTools } from './tools/podcasts.js';
 import { registerTrackTools } from './tools/tracks.js';
 
 export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.1.0' } as const;
@@ -69,6 +70,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerTrackTools(server, app);
   registerArtTools(server, app);
   registerFeedTools(server, app);
+  registerPodcastTools(server, app);
   registerBackupTools(server, app);
   skills?.attach(server);
   return server;

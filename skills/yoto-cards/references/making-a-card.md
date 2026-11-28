@@ -65,13 +65,33 @@ ready and that the player may need a sync to show it.
 
 ## Keeping a podcast card current
 
-There are two ways, and the right one depends on the home, not the show:
+There are two ways to get new episodes onto a card, and the right one depends on the home,
+not the show:
 
-- **Downloaded episodes** (what `url` does): play offline, start instantly, never vanish.
-  New episodes need another `add_tracks` later.
+- **Downloaded episodes** (normal tracks): play offline, start instantly, never vanish.
+  New ones are added by following the podcast (below).
 - **Streaming** (`stream_url` per episode): nothing to upload, but needs wifi every time and
   episodes can disappear if the publisher removes them.
 
-Children who listen in the car or on weak wifi need downloads. When the parent asks to
-"keep it updated", note the feed and the last episode on the card; next time, `read_feed`
-with `order: "newest"`, compare with `get_card`, and add only the new episodes.
+Children who listen in the car or on weak wifi need downloads.
+
+**Following.** Right after making a card from a podcast, offer: "Want me to keep this card
+up to date with new episodes?" On yes, `follow_podcast` with the card and the feed. It
+matches the episodes already on the card by title and from then on only episodes published
+*after the newest one on the card* count as new. It never refills old gaps; it lists them
+so you can offer them separately. Keep the feed's episode titles on the card so matching
+works.
+
+**Adding new episodes.** When the parent asks "any new episodes?", `podcast_updates`
+(one card, or all followed cards). Then `add_new_episodes`: oldest first, as many as fit,
+each only once. When the card is full it says so; offer a second card ("Animal Facts 2")
+built from the waiting episodes and follow that one instead. After adding, give the new
+tracks icons as usual.
+
+**Fully automatic, only if the parent wants it.** `follow_podcast` with `auto_add: true`
+lets the server's scheduled `sync` command add new episodes without asking. Ask before
+turning this on, and say what it means: new episodes appear on the card by themselves, a
+full card stops the updates and is reported, nothing else on the card changes. The schedule
+itself is set up once on the computer that runs the server (see the README: "Automatic
+podcast updates"); if this agent can create scheduled tasks, offer to set it up, and ask
+first.

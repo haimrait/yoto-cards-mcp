@@ -60,8 +60,8 @@ describe('MCP server', () => {
     expect(names).toEqual(
       [
         'account_status', 'add_tracks', 'cancel_job', 'create_card', 'delete_card', 'finish_sign_in', 'get_card', 'get_job', 'list_backups',
-        'design_cover', 'list_cards', 'list_jobs', 'make_icon', 'move_track', 'read_feed', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'search_icons',
-        'set_cover', 'set_track_icons', 'sign_in', 'sign_out', 'update_card_details',
+        'add_new_episodes', 'design_cover', 'follow_podcast', 'list_cards', 'list_jobs', 'make_icon', 'move_track', 'podcast_updates', 'read_feed', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'search_icons',
+        'set_cover', 'set_track_icons', 'sign_in', 'sign_out', 'unfollow_podcast', 'update_card_details',
       ].sort(),
     );
     expect(tools.find(t => t.name === 'delete_card')?.annotations?.destructiveHint).toBe(true);
