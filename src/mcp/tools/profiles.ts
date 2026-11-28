@@ -19,7 +19,7 @@ export function registerProfileTools(server: McpServer, app: App): void {
       description:
         'Create or update a child\'s profile, used to find content that suits them. Keep it minimal: a nickname (no surname), ' +
         'birth month and year (the age is worked out each time), languages, interests, things to avoid, preferred episode length. ' +
-        'Never store surnames, schools, addresses, photos or health details. Stored only on this computer; only search words ever leave it. ' +
+        'Never store surnames, schools, addresses, photos or health details. Stored on this computer and read by this chat; the podcast search only gets search words and a country code. ' +
         'Pass profile_id to update (fields you leave out keep their values where it makes sense).',
       input: z.object({
         profile_id: ProfileId.optional(),
@@ -48,7 +48,7 @@ export function registerProfileTools(server: McpServer, app: App): void {
         },
         profile_id,
       );
-      return ok(`${profile_id ? 'Updated' : 'Saved'} ${profile.nickname}'s profile (stored on this computer only).`, describeProfile(profile));
+      return ok(`${profile_id ? 'Updated' : 'Saved'} ${profile.nickname}'s profile (stored on this computer).`, describeProfile(profile));
     },
   );
 

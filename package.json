@@ -1,5 +1,5 @@
 {
-  "name": "yoto-cards-mcp",
+  "name": "cards-for-yoto-mcp",
   "version": "0.1.0",
   "description": "An independent MCP server and agent skill for building and managing Yoto Make Your Own cards. Works with Yoto; not affiliated with Yoto.",
   "type": "module",
@@ -9,19 +9,22 @@
     "node": ">=22"
   },
   "bin": {
-    "yoto-cards-mcp": "dist/bin/cli.js"
+    "cards-for-yoto-mcp": "dist/bin/cli.js"
   },
   "files": [
     "dist",
     "skills",
-    "assets"
+    "assets",
+    "NOTICE",
+    "PRIVACY.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/bin/cli.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
@@ -34,6 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",

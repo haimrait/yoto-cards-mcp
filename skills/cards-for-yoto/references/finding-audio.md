@@ -14,7 +14,9 @@ A profile makes suggestions personal and remembers what was already offered.
   ("obsessed with sharks since the summer").
 - **Keep it minimal.** A nickname, never a surname. Month and year, never the full date.
   No school, town, photos or health details, even if offered; say you do not need them.
-- Profiles stay on this computer; only search words are sent to the podcast search.
+- Profiles are stored on this computer, and you read them, so they reach the AI provider of
+  this chat; say so if the parent asks. The podcast search gets only search words and a
+  country code, never the child's name or age.
   `delete_child_profile` removes everything about the child.
 
 ## Discover

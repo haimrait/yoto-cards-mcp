@@ -155,8 +155,8 @@ export interface DiscoveryResult {
 }
 
 /**
- * Finds shows for one child: searches (only the search words leave this
- * computer), skips shows already suggested, checks each remaining show's
+ * Finds shows for one child: searches (the search service gets only
+ * the words and a country code), skips shows already suggested, checks each remaining show's
  * real feed, and ranks what is left. Judging age-fit stays with the agent
  * and the parent; the notes give them what they need.
  */

@@ -15,18 +15,19 @@ import { describeError } from '../util/errors.js';
 const HELP = `${SERVER_INFO.title} ${SERVER_INFO.version}
 
 Usage:
-  yoto-cards-mcp                 Serve MCP over stdio (what desktop and CLI agents launch)
-  yoto-cards-mcp http [--port N] Serve MCP over Streamable HTTP on 127.0.0.1 (default port 3939)
-  yoto-cards-mcp login           Sign in to Yoto from the terminal
-  yoto-cards-mcp status          Show whether a Yoto account is connected
-  yoto-cards-mcp logout          Forget the stored Yoto session
-  yoto-cards-mcp sync [--dry-run]  Add new podcast episodes to cards set to update automatically
+  cards-for-yoto-mcp                 Serve MCP over stdio (what desktop and CLI agents launch)
+  cards-for-yoto-mcp http [--port N] Serve MCP over Streamable HTTP on 127.0.0.1 (default port 3939)
+  cards-for-yoto-mcp login           Sign in to Yoto from the terminal
+  cards-for-yoto-mcp status          Show whether a Yoto account is connected
+  cards-for-yoto-mcp logout          Forget the stored Yoto session
+  cards-for-yoto-mcp sync [--dry-run]
+                                 Add new podcast episodes to cards set to update automatically
                                  (for a daily schedule; see the README)
 
 Environment:
   YOTO_CLIENT_ID      Public client ID from https://dashboard.yoto.dev (required to sign in)
   YOTO_REDIRECT_URI   Registered callback (default http://127.0.0.1:8787/callback)
-  YOTO_DATA_DIR       Where tokens, backups and job records are kept (default ~/.yoto-cards-mcp)
+  YOTO_DATA_DIR       Where tokens, backups and job records are kept (default ~/.cards-for-yoto-mcp)
   YOTO_ALLOW_LOCAL_FILES=false   Accept URLs only, never local file paths
 `;
 

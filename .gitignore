@@ -7,4 +7,10 @@ coverage/
 *.log
 .DS_Store
 # local data written by the server (tokens, backups, jobs)
+.cards-for-yoto-mcp/
 .yoto-cards-mcp/
+
+# extension build output
+extension/build/
+extension/out/
+extension/tarballs/

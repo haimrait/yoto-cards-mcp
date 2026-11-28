@@ -20,11 +20,11 @@ import { registerProfileTools } from './tools/profiles.js';
 import { registerTrackTools } from './tools/tracks.js';
 import { registerYoutubeTools } from './tools/youtube.js';
 
-export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.1.0' } as const;
+export const SERVER_INFO = { name: 'cards-for-yoto', title: 'Cards for Yoto (independent)', version: '0.1.0' } as const;
 
 /**
  * The essentials every agent reads, including ones that never load skills.
- * The full playbooks live in the `yoto-cards` skill.
+ * The full playbooks live in the `cards-for-yoto` skill.
  */
 export const INSTRUCTIONS = `Builds and edits Yoto Make Your Own cards for a family. Independent tool that works with Yoto; not made by Yoto.
 
@@ -36,16 +36,16 @@ Rules:
 - Every change is backed up automatically; list_backups and restore_card undo mistakes.
 - Destructive actions (delete_card, remove_tracks, restore_card, replacing a cover) ask the parent to confirm. Never set confirm: true unless the parent clearly agreed in this conversation.
 - Use audio the family owns or that is published for download (podcast feeds, the creator's own files, open archives). YouTube links work locally only for audio the family has the right to use (their own, Creative Commons, or with permission); the parent confirms this.
-- Child profiles hold as little as possible (nickname, birth month and year, languages, interests) and stay on this computer; never store surnames, schools or other identifying details.
+- Child profiles hold as little as possible (nickname, birth month and year, languages, interests) and are stored on this computer (you read them, the podcast search never gets name or age); never store surnames, schools or other identifying details.
 - After changes, remind the parent to sync the player if they do not see them.
-If the yoto-cards skill is available, load it for the step-by-step workflows.`;
+If the cards-for-yoto skill is available, load it for the step-by-step workflows.`;
 
 let skillCatalog: Promise<SkillCatalog | undefined> | undefined;
 
 function skillsDir(): string | undefined {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const candidate of [join(here, '..', '..', 'skills'), join(here, '..', 'skills')]) {
-    if (existsSync(join(candidate, 'yoto-cards', 'SKILL.md'))) return candidate;
+    if (existsSync(join(candidate, 'cards-for-yoto', 'SKILL.md'))) return candidate;
   }
   return undefined;
 }

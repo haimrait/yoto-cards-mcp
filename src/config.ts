@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -37,7 +38,11 @@ function flag(value: string | undefined, fallback: boolean): boolean {
 
 function defaultDataDir(env: NodeJS.ProcessEnv): string {
   const xdg = env.XDG_CONFIG_HOME;
-  return xdg ? join(xdg, 'yoto-cards-mcp') : join(homedir(), '.yoto-cards-mcp');
+  const at = (name: string) => (xdg ? join(xdg, name) : join(homedir(), `.${name}`));
+  const current = at('cards-for-yoto-mcp');
+  // Keep using data written under the project's earlier name, so nobody is signed out or loses backups.
+  const earlier = at('yoto-cards-mcp');
+  return !existsSync(current) && existsSync(earlier) ? earlier : current;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

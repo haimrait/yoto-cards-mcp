@@ -7,8 +7,9 @@ import { UserFacingError } from '../util/errors.js';
  * What the server keeps about a child: as little as discovery needs.
  * No full name, no exact birthday (month and year only, so the age stays
  * current without storing it), nothing that identifies the child outside
- * this family. Kept on this computer only; never sent to Yoto, and only
- * search words (never the nickname or age) leave it, for podcast search.
+ * this family. Stored on this computer and never sent to Yoto. Tool results
+ * carry it to the chat's AI provider; podcast search gets only search words
+ * and a country code, never the nickname or age.
  */
 export interface ChildProfile {
   profileId: string;

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1f6f78"/>
+  <rect x="136" y="72" width="240" height="368" rx="36" fill="#fdf6e3"/>
+  <rect x="136" y="72" width="240" height="368" rx="36" fill="none" stroke="#123f45" stroke-width="10"/>
+  <!-- a 16x16-style pixel music note, like a track icon on the player -->
+  <g fill="#e0573b">
+    <rect x="276" y="136" width="20" height="160"/>
+    <rect x="296" y="136" width="20" height="20"/>
+    <rect x="316" y="156" width="20" height="20"/>
+    <rect x="316" y="176" width="20" height="20"/>
+    <rect x="296" y="196" width="20" height="20"/>
+    <rect x="216" y="276" width="60" height="20"/>
+    <rect x="196" y="296" width="100" height="40"/>
+    <rect x="216" y="336" width="60" height="20"/>
+  </g>
+  <rect x="176" y="384" width="160" height="16" rx="8" fill="#123f45" opacity="0.25"/>
+</svg>
