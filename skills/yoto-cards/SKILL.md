@@ -63,6 +63,7 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 | Print stickers for the physical cards | `make_labels` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Fix titles, order, or remove tracks | `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Undo a change or bring back a card | `list_backups` → `restore_card` | [editing-and-undo.md](references/editing-and-undo.md) |
+| Play, pause, volume, night light, sleep timer, alarms (only if player control is on) | `list_players`, `control_player`, `change_player_settings` | [players.md](references/players.md) |
 | Something failed | Read the tool's "What to do" line first | [troubleshooting.md](references/troubleshooting.md) |
 
 ## Where audio may come from

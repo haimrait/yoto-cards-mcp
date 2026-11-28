@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import type { Config } from '../config.js';
+import { type Config, PLAYER_SCOPES } from '../config.js';
 import type { Store } from '../storage/store.js';
 import { NotSignedInError, UserFacingError } from '../util/errors.js';
 import { log } from '../util/log.js';
@@ -98,11 +98,11 @@ export const REQUIRED_SCOPES = ['user:content:view', 'user:content:manage'] as c
  * Required permissions Yoto did not grant. Returns [] when the grant is
  * unknown, so a server that omits `scope` never blocks anyone.
  */
-export function missingScopes(tokens: Pick<StoredTokens, 'scope' | 'refreshToken'>): string[] {
+export function missingScopes(tokens: Pick<StoredTokens, 'scope' | 'refreshToken'>, required: readonly string[] = REQUIRED_SCOPES): string[] {
   const missing: string[] = [];
   if (tokens.scope) {
     const granted = new Set(tokens.scope.split(/\s+/));
-    for (const scope of REQUIRED_SCOPES) if (!granted.has(scope)) missing.push(scope);
+    for (const scope of required) if (!granted.has(scope)) missing.push(scope);
   }
   if (!tokens.refreshToken) missing.push('offline_access');
   return missing;
@@ -189,7 +189,7 @@ export class TokenManager {
       signedIn: true,
       expiresAt: tokens.expiresAt,
       ...(tokens.scope ? { scope: tokens.scope } : {}),
-      missingScopes: missingScopes(tokens),
+      missingScopes: missingScopes(tokens, [...REQUIRED_SCOPES, ...(this.config.playerControl ? PLAYER_SCOPES : [])]),
     };
   }
 

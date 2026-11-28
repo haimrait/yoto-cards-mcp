@@ -14,6 +14,7 @@ import { registerBackupTools } from './tools/backups.js';
 import { registerCardTools } from './tools/cards.js';
 import { registerFeedTools } from './tools/feeds.js';
 import { registerLabelTools } from './tools/labels.js';
+import { registerPlayerTools } from './tools/players.js';
 import { registerPodcastTools } from './tools/podcasts.js';
 import { registerProfileTools } from './tools/profiles.js';
 import { registerTrackTools } from './tools/tracks.js';
@@ -76,6 +77,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerPodcastTools(server, app);
   registerLabelTools(server, app);
   registerProfileTools(server, app);
+  if (app.config.playerControl) registerPlayerTools(server, app);
   registerBackupTools(server, app);
   skills?.attach(server);
   return server;

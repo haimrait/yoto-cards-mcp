@@ -65,6 +65,7 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Print | `make_labels` |
 | Children | `save_child_profile`, `list_child_profiles`, `delete_child_profile`, `discover_content`, `record_suggestion` |
+| Players (opt-in) | `list_players`, `player_status`, `control_player`, `player_settings`, `change_player_settings` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on
@@ -107,6 +108,27 @@ Requires Node 22 or newer.
    YOTO_CLIENT_ID=your_client_id node dist/bin/cli.js login
    ```
 
+### Player control (optional)
+
+Playing cards, pausing, volume, night light, sleep timer, alarms and volume limits on the
+family's players. Off by default because:
+
+- it needs three more Yoto permissions: `family:devices:view`, `family:devices:control` and
+  `family:devices:manage` (tick them on your app at dashboard.yoto.dev);
+- Yoto does not verify apps that use the control or manage permissions. That is fine for
+  personal use and sharing, but matters for a public listing.
+
+To switch it on, add `YOTO_PLAYER_CONTROL=true` to the server's environment, restart the app,
+and sign in again so the parent approves the new permissions. Every command and settings
+change is confirmed by the parent, a player's settings are backed up before each change,
+and live commands use Yoto's documented player connection (MQTT, signed in with the
+family's Yoto token).
+
+Not yet tried on a real player. Sign-in with the three permissions and the player list were
+checked live (2026-11-28) on an account with no players. Two things only a real player can
+confirm: the address format sent to play a card (`https://yoto.io/<cardId>`) and the exact
+shape of the player's replies.
+
 ### Automatic podcast updates (optional)
 
 Cards that follow a podcast with `auto_add: true` are updated by the `sync` command. Run it
@@ -128,6 +150,7 @@ says what was added, what failed, and whether a card is full.
 | `YOTO_DATA_DIR` | `~/.yoto-cards-mcp` | Tokens (file mode 600), backups, job records, temporary downloads |
 | `YOTO_ALLOW_LOCAL_FILES` | `true` | `false` accepts URLs only |
 | `YOTO_SCOPES` | `openid profile offline_access user:content:view user:content:manage user:icons:manage` | Requested Yoto scopes (Yoto only honours scopes requested explicitly) |
+| `YOTO_PLAYER_CONTROL` | `false` | `true` adds the player tools and their permissions (see above) |
 | `YOTO_LOG_LEVEL` | `info` | Logs go to stderr only, with secrets redacted |
 
 `node dist/bin/cli.js http --port 3939` serves the same tools over Streamable HTTP on
@@ -190,5 +213,4 @@ this project is independent and only describes compatibility.
 - Hosted mode on Vercel: OAuth for many families, a database store, an upload page
   so parents can send files from their phone straight to Yoto.
 - MCP Tasks for uploads once the SDK ships server support (jobs work in every client today).
-- Player control (play a card, volume, night light, alarms) with the device scopes.
-- Cover rendering and printable card stickers.
+- Try player control on a real player.

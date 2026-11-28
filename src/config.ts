@@ -15,6 +15,8 @@ export interface Config {
   /** Testing escape hatch: permit downloads from private/loopback addresses. */
   allowPrivateNetwork: boolean;
   scopes: string[];
+  /** Opt-in: controlling players needs extra Yoto permissions, and apps using them cannot be verified by Yoto. */
+  playerControl: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export interface Config {
  * does not imply `view` in the token, even though the dashboard says it does.
  */
 const DEFAULT_SCOPES = ['openid', 'profile', 'offline_access', 'user:content:view', 'user:content:manage', 'user:icons:manage'];
+export const PLAYER_SCOPES = ['family:devices:view', 'family:devices:control', 'family:devices:manage'];
 
 function flag(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined || value === '') return fallback;
@@ -34,6 +37,7 @@ function defaultDataDir(env: NodeJS.ProcessEnv): string {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const playerControl = flag(env.YOTO_PLAYER_CONTROL, false);
   return {
     clientId: env.YOTO_CLIENT_ID?.trim() || undefined,
     redirectUri: env.YOTO_REDIRECT_URI?.trim() || 'http://127.0.0.1:8787/callback',
@@ -42,6 +46,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: env.YOTO_DATA_DIR?.trim() || defaultDataDir(env),
     allowLocalFiles: flag(env.YOTO_ALLOW_LOCAL_FILES, true),
     allowPrivateNetwork: flag(env.YOTO_ALLOW_PRIVATE_NETWORK, false),
-    scopes: env.YOTO_SCOPES?.trim() ? env.YOTO_SCOPES.trim().split(/\s+/) : DEFAULT_SCOPES,
+    scopes: env.YOTO_SCOPES?.trim() ? env.YOTO_SCOPES.trim().split(/\s+/) : [...DEFAULT_SCOPES, ...(playerControl ? PLAYER_SCOPES : [])],
+    playerControl,
   };
 }

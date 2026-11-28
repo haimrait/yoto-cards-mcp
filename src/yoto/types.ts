@@ -104,6 +104,26 @@ export const DisplayIconSchema = z.looseObject({
 });
 export type DisplayIcon = z.infer<typeof DisplayIconSchema>;
 
+export const DeviceSchema = z.looseObject({
+  deviceId: z.string(),
+  name: z.string().optional().default('Yoto player'),
+  online: z.boolean().optional(),
+  deviceType: z.string().optional(),
+  deviceFamily: z.string().optional(),
+});
+export type Device = z.infer<typeof DeviceSchema>;
+
+/** Player settings. Yoto stores most values as strings ("16", "07:30"); unknown fields are kept as they are. */
+export type DeviceConfig = Record<string, unknown> & {
+  alarms?: string[];
+  ambientColour?: string;
+  nightAmbientColour?: string;
+  dayTime?: string;
+  nightTime?: string;
+  maxVolumeLimit?: string;
+  nightMaxVolumeLimit?: string;
+};
+
 /** Yoto's published limits for one Make Your Own card. */
 export const CARD_LIMITS = {
   maxTracks: 100,

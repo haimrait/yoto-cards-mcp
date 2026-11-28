@@ -8,6 +8,8 @@ import { IconDrafts } from './icons/drafts.js';
 import { cachedNotoSource, type SvgSource } from './icons/emoji.js';
 import { JobManager } from './jobs/jobs.js';
 import type { SourceOptions } from './media/source.js';
+import { mqttLink, type PlayerLink } from './players/link.js';
+import { PlayerService } from './players/players.js';
 import { Profiles } from './profiles/profiles.js';
 import { FileStore, type Store } from './storage/store.js';
 import { type FetchFn, TokenManager } from './yoto/auth.js';
@@ -29,9 +31,10 @@ export interface App {
   emojiSource: SvgSource;
   profiles: Profiles;
   podcastSearch: PodcastSearch;
+  players: PlayerService;
 }
 
-export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch } = {}): App {
+export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch; playerLink?: PlayerLink } = {}): App {
   const store = overrides.store ?? new FileStore(config.dataDir);
   const fetchFn = overrides.fetch ?? fetch;
   const tokens = new TokenManager(config, store, fetchFn);
@@ -54,5 +57,6 @@ export function createApp(config: Config, overrides: { store?: Store; fetch?: Fe
     emojiSource: overrides.emojiSource ?? cachedNotoSource(join(config.dataDir, 'cache', 'noto-emoji')),
     profiles: new Profiles(store),
     podcastSearch: overrides.podcastSearch ?? appleSearch({ allowPrivateNetwork: config.allowPrivateNetwork }),
+    players: new PlayerService(client, overrides.playerLink ?? mqttLink(() => tokens.getAccessToken()), store),
   };
 }
