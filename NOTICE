@@ -11,6 +11,12 @@ Third-party material:
 - Cover titles use the Varela Round font (https://github.com/alefalefalef/Varela-Round-Hebrew),
   licensed under the SIL Open Font License 1.1; the font and its license are in assets/fonts.
 
+- Icons and covers are drawn with resvg-js (https://github.com/yisibl/resvg-js), licensed under
+  the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). The Claude Desktop extension
+  ships it unmodified, with its compiled binaries; its source code is at that address.
+
+- Other libraries are installed from npm under their own licences, as declared in each package.
+
 This is an independent project that works with Yoto. It is not made by, endorsed by,
 or affiliated with Yoto Limited. "Yoto" is a trademark of Yoto Limited and is used
 here only to describe compatibility.
