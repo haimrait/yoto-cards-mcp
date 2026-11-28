@@ -101,10 +101,34 @@ No terminal, and no Node to install: Claude Desktop runs the extension with its 
 4. Ask Claude to connect your Yoto account.
 
 Claude Desktop warns that the extension gets access to your computer and that Anthropic has not
-verified the developer. Expect it, and install only a file from a source you trust. YouTube audio still needs yt-dlp and Deno (below). If you added
+verified the developer. Expect it, and install only a file from a source you trust. YouTube audio still needs yt-dlp (below). If you added
 `yoto-cards` to the app's config by hand before, remove that entry so the tools are not doubled.
 
-### Claude Code and other agents: from source
+### Claude Code, Cursor and other agents: from npm
+
+Requires Node 22 or newer. Nothing to download or build.
+
+- Claude Code:
+  ```bash
+  claude mcp add yoto-cards -e YOTO_CLIENT_ID=your_client_id -- npx -y yoto-cards-mcp
+  ```
+- Cursor, or another agent's MCP config:
+  ```json
+  {
+    "mcpServers": {
+      "yoto-cards": {
+        "command": "npx",
+        "args": ["-y", "yoto-cards-mcp"],
+        "env": { "YOTO_CLIENT_ID": "your_client_id" }
+      }
+    }
+  }
+  ```
+
+Restart the app, then ask the agent to connect your Yoto account. To sign in from a terminal
+instead: `YOTO_CLIENT_ID=your_client_id npx -y yoto-cards-mcp login`.
+
+### From source
 
 Requires Node 22 or newer.
 
@@ -167,11 +191,13 @@ shape of the player's replies.
 
 ### YouTube audio (local only)
 
-Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [Deno](https://deno.com) (yt-dlp uses
-Deno to read YouTube):
+Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), plus a JavaScript program it uses to read
+YouTube: [Deno](https://deno.com) (preferred, since it runs YouTube's scripts without access to
+your files or network), or Node 22 or newer, used when Deno is missing. On a Mac, Homebrew
+installs Deno along with yt-dlp:
 
 ```bash
-brew install yt-dlp deno
+brew install yt-dlp
 ```
 
 On Windows: `winget install yt-dlp.yt-dlp DenoLand.Deno`. The server looks in the usual

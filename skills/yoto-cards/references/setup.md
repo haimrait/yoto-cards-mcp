@@ -22,14 +22,14 @@ The server reads it from the `YOTO_CLIENT_ID` environment variable. Where it goe
 on the app:
 
 - **Claude Code (terminal):**
-  `claude mcp add yoto-cards -e YOTO_CLIENT_ID=<id> -- node /absolute/path/to/dist/bin/cli.js`
+  `claude mcp add yoto-cards -e YOTO_CLIENT_ID=<id> -- npx -y yoto-cards-mcp`
 - **Claude Desktop and other desktop agents:** add to the MCP servers config:
   ```json
   {
     "mcpServers": {
       "yoto-cards": {
-        "command": "node",
-        "args": ["/absolute/path/to/dist/bin/cli.js"],
+        "command": "npx",
+        "args": ["-y", "yoto-cards-mcp"],
         "env": { "YOTO_CLIENT_ID": "<id>" }
       }
     }

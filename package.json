@@ -1,10 +1,9 @@
 {
   "name": "yoto-cards-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An independent MCP server and agent skill for building and managing Yoto Make Your Own cards. Works with Yoto; not affiliated with Yoto.",
   "type": "module",
   "license": "Apache-2.0",
-  "private": true,
   "engines": {
     "node": ">=22"
   },
@@ -13,6 +12,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "skills",
     "assets",
     "NOTICE",
@@ -24,7 +24,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "extension": "node scripts/build-extension.mjs"
+    "extension": "node scripts/build-extension.mjs",
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",

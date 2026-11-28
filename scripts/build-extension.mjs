@@ -113,7 +113,7 @@ const manifest = {
     youtube: {
       type: 'boolean',
       title: 'YouTube audio',
-      description: 'Use YouTube videos the family has the right to use (needs yt-dlp and Deno installed).',
+      description: 'Use YouTube videos the family has the right to use (needs yt-dlp installed, plus Deno or Node 22+).',
       default: true,
     },
     player_control: {

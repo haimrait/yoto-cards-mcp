@@ -72,6 +72,7 @@ describe('YouTube links', () => {
     expect(err('ERROR: [youtube] abc: Sign in to confirm you’re not a bot').code).toBe('youtube_blocked');
     expect(err('ERROR: [youtube] abc: Private video. Sign in if you have access').code).toBe('youtube_unavailable_video');
     expect(err('ERROR: unable to download video data: HTTP Error 403: Forbidden').code).toBe('youtube_outdated');
+    expect(err('yt-dlp: error: no such option: --js-runtimes').code).toBe('youtube_outdated');
     expect(err('ERROR: something new').message).toMatch(/something new/);
     expect(explainYtDlpError(Object.assign(new Error('t'), { killed: true })).code).toBe('youtube_timeout');
   });
@@ -106,6 +107,7 @@ describe('YouTube tools', () => {
     expect(fake.cards.get(cardId)!.content.chapters.map((c: { title: string }) => c.title)).toEqual(['Intro', 'Big Buck Bunny']);
     const download = calls[0]!;
     expect(download.slice(-2)).toEqual(['--', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ']);
+    expect(download[download.indexOf('--js-runtimes') + 1]).toMatch(/^node(:|$)/);
     expect(download).toEqual(expect.arrayContaining(['--ignore-config', '--no-playlist', '--match-filter', '!is_live & duration <= 3600']));
     expect(download.join(' ')).not.toContain('tracking');
   });

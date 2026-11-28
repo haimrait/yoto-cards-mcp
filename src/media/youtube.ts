@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access as fileAccess, mkdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 
 import { UserFacingError } from '../util/errors.js';
 import { CARD_LIMITS } from '../yoto/types.js';
@@ -100,11 +100,12 @@ export async function findYtDlp(configured: string | undefined, env: NodeJS.Proc
 }
 
 export const INSTALL_HINT =
-  'Install yt-dlp and Deno (yt-dlp needs Deno for YouTube), then restart the app. ' +
-  'Mac: `brew install yt-dlp deno`. Windows: `winget install yt-dlp.yt-dlp DenoLand.Deno`. Linux: see github.com/yt-dlp/yt-dlp. ' +
-  'If it is installed somewhere unusual, set YOTO_YTDLP_PATH to the yt-dlp program.';
+  'Install yt-dlp, then restart the app. Mac: `brew install yt-dlp` (it brings Deno along). ' +
+  'Windows: `winget install yt-dlp.yt-dlp DenoLand.Deno`. Linux: see github.com/yt-dlp/yt-dlp. ' +
+  'To read YouTube, yt-dlp also needs Deno, or Node 22 or newer. ' +
+  'If yt-dlp is installed somewhere unusual, set YOTO_YTDLP_PATH to the program.';
 
-/** The real runner: finds yt-dlp once, and runs it with a PATH that also reaches Deno. */
+/** The real runner: finds yt-dlp once, and runs it with a PATH that also reaches Deno or Node. */
 export function ytDlpRunner(configuredPath: string | undefined): YtDlpRunner {
   let binary: Promise<string | undefined> | undefined;
   return async (args, { timeoutMs, signal }) => {
@@ -124,7 +125,14 @@ export function ytDlpRunner(configuredPath: string | undefined): YtDlpRunner {
   };
 }
 
-const BASE_ARGS = ['--ignore-config', '--no-cookies-from-browser', '--no-update', '--no-warnings', '--no-progress'];
+/**
+ * yt-dlp runs JavaScript from YouTube. It uses Deno by default (sandboxed from
+ * files and network); this also allows Node as a fallback when Deno is missing.
+ * Our own Node is named by path unless we run inside another app's binary.
+ */
+const NODE_RUNTIME = /^node(\.exe)?$/i.test(basename(process.execPath)) ? `node:${process.execPath}` : 'node';
+
+const BASE_ARGS = ['--ignore-config', '--no-cookies-from-browser', '--no-update', '--no-warnings', '--no-progress', '--js-runtimes', NODE_RUNTIME];
 
 /** Turns yt-dlp's error output into something a parent can act on. */
 export function explainYtDlpError(error: unknown): UserFacingError {
@@ -151,11 +159,14 @@ export function explainYtDlpError(error: unknown): UserFacingError {
       'Update yt-dlp (Mac: `brew upgrade yt-dlp`, or `pip install -U yt-dlp` if it was installed with pip), then try again.',
     );
   }
+  if (lower.includes('no such option')) {
+    return new UserFacingError('youtube_outdated', 'This yt-dlp is too old to use.', 'Update yt-dlp (Mac: `brew upgrade yt-dlp`, or `pip install -U yt-dlp`), then try again.');
+  }
   if (lower.includes('requested format is not available')) {
     return new UserFacingError('youtube_no_audio', 'YouTube offers no usable audio for that video.');
   }
   if (lower.includes('no supported javascript runtime') || lower.includes('js runtime') || lower.includes('deno')) {
-    return new UserFacingError('youtube_unavailable', 'yt-dlp needs Deno to read YouTube, and it was not found.', INSTALL_HINT);
+    return new UserFacingError('youtube_unavailable', 'To read YouTube, yt-dlp needs Deno or Node 22 or newer, and found neither.', INSTALL_HINT);
   }
   return new UserFacingError('youtube_failed', `yt-dlp could not read that: ${line ?? 'unknown error'}.`, 'If this keeps happening, update yt-dlp (YouTube changes often).');
 }
