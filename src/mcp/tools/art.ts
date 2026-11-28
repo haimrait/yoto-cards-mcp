@@ -4,7 +4,7 @@ import * as z from 'zod/v4';
 import type { App } from '../../app.js';
 import { setTrackIcon } from '../../cards/edit.js';
 import { normalizeIconRef, searchIcons } from '../../cards/icons.js';
-import { COVER_STYLES, coverPreview, renderCovers } from '../../covers/design.js';
+import { COVER_STYLES, COVER_PREVIEW, coverPreview, renderCovers } from '../../covers/design.js';
 import { DRAFT_PREFIX } from '../../icons/drafts.js';
 import { emojiToIcon } from '../../icons/emoji.js';
 import { encodeGif } from '../../icons/gif.js';
@@ -14,6 +14,7 @@ import { prepareImage } from '../../media/source.js';
 import { mapLimit } from '../../util/async.js';
 import { UserFacingError } from '../../util/errors.js';
 import { COVER_TYPES } from '../../yoto/types.js';
+import { COVER_PICKER_URI, supportsApps, uiToolMeta } from '../apps.js';
 import { confirmAction } from '../confirm.js';
 import { ok, okWithImage } from '../respond.js';
 import { defineTool, READ_ONLY, WRITE } from '../tool.js';
@@ -186,10 +187,13 @@ export function registerArtTools(server: McpServer, app: App): void {
         decorations: z.array(z.string().max(32)).max(6).optional().describe('Up to 6 emoji for things that happen in the content, e.g. ["🐙", "🌊", "⭐"].'),
         styles: z.array(z.enum(COVER_STYLES)).min(1).max(3).optional().describe('Which layouts to make (default: all three).'),
         accent_color: z.string().optional().describe('Override the main colour, e.g. "#7b1fa2".'),
+        card_id: CardIdInput.optional().describe('The card the cover is for, if it exists. Lets apps with a cover picker set the chosen one in one tap.'),
       }),
       annotations: READ_ONLY,
+      meta: uiToolMeta(COVER_PICKER_URI),
     },
-    async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, styles, accent_color }) => {
+    async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, styles, accent_color, card_id }, ctx) => {
+      const card = card_id ? await app.cards.get(card_id) : undefined;
       let artwork: { bytes: Uint8Array; mimeType: string } | undefined;
       if (artwork_url || artwork_path) {
         const image = await prepareImage(imageSource({ image_url: artwork_url, image_path: artwork_path }, 'Artwork'), app.sourceOptions);
@@ -208,6 +212,7 @@ export function registerArtTools(server: McpServer, app: App): void {
         app.emojiSource,
       );
       const options = [];
+      const picker = supportsApps(server, ctx);
       for (const [i, cover] of covers.entries()) {
         const draft = await app.coverDrafts.save(cover.png, cover.style, title);
         options.push({ option: i + 1, style: cover.style, cover: `cover:${draft.draftId}` });
@@ -216,7 +221,21 @@ export function registerArtTools(server: McpServer, app: App): void {
         `${options.length} cover option(s), numbered in the preview. Check that the title reads clearly and the picture is right, ` +
         'show the parent, and pass the chosen "cover:…" value to set_cover.' +
         (artwork ? '' : ' (No artwork was given: covers use emoji; the show\'s own picture usually looks better.)');
-      return okWithImage(summary, Buffer.from(coverPreview(covers)), options);
+      const result = okWithImage(
+        picker ? `${summary} The parent can also tap a cover in the picker shown with this result.` : summary,
+        Buffer.from(coverPreview(covers)),
+        options,
+      );
+      if (!picker) return result;
+      // The view cuts each cover out of the preview image above, so no pictures are sent twice.
+      return {
+        ...result,
+        structuredContent: {
+          ...(card ? { cardId: card.cardId, cardTitle: card.title, hasCover: Boolean(card.metadata.cover?.imageL) } : {}),
+          preview: COVER_PREVIEW,
+          options,
+        },
+      };
     },
   );
 

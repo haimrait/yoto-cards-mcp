@@ -67,7 +67,10 @@ sticker. Children's covers are colourful, cheerful and easy to read.
 3. **`design_cover`** with `title` (the card title, in its own language), an optional
    `subtitle` in one language ("Season 1", "Episodes 1-16"), `artwork_url`, and
    `decorations`. Without artwork, give a `hero_emoji` as the main picture. It returns
-   three different layouts (poster, framed, playful) in one numbered preview.
+   three different layouts (poster, framed, playful) in one numbered preview. When the card
+   already exists, pass its `card_id`: apps with a cover picker then let the parent tap a
+   cover and set it themselves. Wait for them to tap or to name a number; do not also call
+   `set_cover` for a cover they set in the picker.
 4. **Look at the preview yourself first**: is the title readable, the picture right, the
    colours cheerful? Then show it to the parent and ask for a number. Change the accent with
    `accent_color` if they want another colour.

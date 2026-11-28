@@ -34,8 +34,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Painless sign-in.** PKCE with a loopback listener catches the approval, so nobody copies
   codes by hand. Yoto's single-use refresh tokens are rotated under a lock shared across
   processes, so a desktop app and a CLI agent can share one login.
-- **The skill ships with the server** over MCP (`skill://yoto-cards/SKILL.md`), and the
-  essentials are repeated in the server's instructions for agents that don't load skills.
+- **The skill ships with the server** over MCP (`skill://yoto-cards/SKILL.md`). Only apps that
+  support skills over MCP read it (such as Claude Code, Claude on the web and VS Code; Claude
+  Desktop does not yet), so the essential rules are also in the server's instructions.
 - **Icons for anything, still or animated.** Yoto's library first; otherwise `make_icon` turns an emoji into crisp
   16x16 pixel art (Google's Noto Emoji, Apache 2.0) or renders a grid the agent draws, and shows a
   preview so the agent and the parent can see it before it goes on a track. Add a `motion` (bounce, wiggle,
@@ -52,7 +53,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   refilled, and a full card is reported instead of squeezed. Optionally fully automatic.
 - **Cover designs to choose from.** `design_cover` builds three different layouts around the
   show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
-  included) and emoji from the content, and returns them as one numbered preview.
+  included) and emoji from the content, and returns them as one numbered preview. In apps that
+  support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), the covers also
+  appear as a picker: tap one to put it on the card.
 - **YouTube audio, locally and carefully.** `read_youtube` lists a video or playlist (with the
   video's licence when YouTube shows one) and plans the cards; YouTube links then work as track
   sources. Only for audio the family has the right to use: the parent confirms it before anything

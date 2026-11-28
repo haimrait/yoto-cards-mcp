@@ -8,6 +8,7 @@ import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 
 import type { App } from '../app.js';
 import { log } from '../util/log.js';
+import { registerViews } from './apps.js';
 import { registerAccountTools } from './tools/account.js';
 import { registerArtTools } from './tools/art.js';
 import { registerBackupTools } from './tools/backups.js';
@@ -20,7 +21,7 @@ import { registerProfileTools } from './tools/profiles.js';
 import { registerTrackTools } from './tools/tracks.js';
 import { registerYoutubeTools } from './tools/youtube.js';
 
-export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.1.1' } as const;
+export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.2.0' } as const;
 
 /**
  * The essentials every agent reads, including ones that never load skills.
@@ -74,6 +75,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerCardTools(server, app);
   registerTrackTools(server, app);
   registerArtTools(server, app);
+  registerViews(server);
   registerFeedTools(server, app);
   if (app.config.allowYoutube) registerYoutubeTools(server, app);
   registerPodcastTools(server, app);

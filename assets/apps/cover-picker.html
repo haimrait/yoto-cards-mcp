@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a cover</title>
+<style>
+  :root { color-scheme: light dark; --fg: var(--color-text-primary, #1c1a22); --muted: var(--color-text-secondary, #5c5866);
+    --bg: var(--color-background-primary, #ffffff); --soft: var(--color-background-secondary, #f4f2f7); --line: var(--color-border-primary, #dedae4);
+    --accent: #0f6b75; --on-accent: #ffffff; --good: #1d7a46; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: var(--color-text-primary, #efecf4); --muted: var(--color-text-secondary, #b3aebd);
+    --bg: var(--color-background-primary, #1f1e23); --soft: var(--color-background-secondary, #2a2930); --line: var(--color-border-primary, #3d3b45);
+    --accent: #6fd0da; --on-accent: #06272b; --good: #6fdc9c; } }
+  :root[data-theme="dark"] { --fg: var(--color-text-primary, #efecf4); --muted: var(--color-text-secondary, #b3aebd);
+    --bg: var(--color-background-primary, #1f1e23); --soft: var(--color-background-secondary, #2a2930); --line: var(--color-border-primary, #3d3b45);
+    --accent: #6fd0da; --on-accent: #06272b; --good: #6fdc9c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-sans, system-ui, sans-serif); }
+  main { max-width: 600px; margin: 0 auto; }
+  h1 { font-size: 17px; line-height: 1.3; margin: 0; }
+  header p { margin: 0 0 16px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .cover { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+  .art { position: relative; display: block; border-radius: 14px; background: var(--soft); box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); outline: 3px solid transparent; outline-offset: 3px;
+    transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease, outline-color 120ms ease; }
+  .cover canvas { display: block; width: 100%; aspect-ratio: 300 / 475; border-radius: 14px; }
+  .cover:hover:not(:disabled) .art { transform: translateY(-3px); box-shadow: 0 8px 20px rgb(0 0 0 / 0.26); }
+  .cover[aria-pressed="true"] .art { outline-color: var(--accent); }
+  .grid.chosen .cover[aria-pressed="false"] .art { opacity: 0.6; }
+  .tick { position: absolute; top: 8px; inset-inline-end: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgb(0 0 0 / 0.35); opacity: 0; transform: scale(0.6); transition: opacity 150ms ease, transform 150ms ease; }
+  .cover[aria-pressed="true"] .tick { opacity: 1; transform: none; }
+  .name { display: flex; justify-content: center; align-items: center; gap: 6px; padding-top: 10px; color: var(--muted); }
+  .number { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--soft); color: var(--fg); font-size: 12px; font-weight: 700; }
+  .cover[aria-pressed="true"] .name { color: var(--fg); font-weight: 600; }
+  .cover[aria-pressed="true"] .number { background: var(--accent); color: var(--on-accent); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; min-height: 69px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .status { margin-inline-end: auto; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .status.done { color: var(--good); font-weight: 600; }
+  .status.question { flex-basis: 100%; color: var(--fg); }
+  .action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--accent);
+    background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .action.secondary { background: none; color: var(--accent); }
+  .action:disabled, .cover:disabled { cursor: default; }
+  .action:disabled { opacity: 0.55; }
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+  .skeleton .art { aspect-ratio: 300 / 475; animation: pulse 1.4s ease-in-out infinite; box-shadow: none; }
+  button:focus-visible .art, .action:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  button.cover:focus { outline: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  @media (max-width: 420px) { body { padding: 12px; } .grid { gap: 8px; } .action { flex: 1; } .status { flex-basis: 100%; } .name span:last-child { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 id="title">Choose a cover</h1>
+  <p id="card" dir="auto">Drawing three options…</p>
+</header>
+<div class="grid skeleton" id="grid" role="group" aria-labelledby="title">
+  <div><div class="art"></div></div><div><div class="art"></div></div><div><div class="art"></div></div>
+</div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Waiting for the covers…</span></div>
+</main>
+<script>
+'use strict';
+// MCP Apps view (spec 2026-01-26): a small JSON-RPC conversation with the host over postMessage.
+const pending = new Map();
+let nextId = 1;
+let host = {};
+let data = null;
+let selected = null;
+let done = false;
+
+const post = message => window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+const notify = (method, params) => post({ method, params });
+function request(method, params) {
+  const id = nextId++;
+  post({ id, method, params });
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  const m = event.data;
+  if (!m || m.jsonrpc !== '2.0') return;
+  if (m.method === undefined) {
+    const waiting = pending.get(m.id);
+    if (!waiting) return;
+    pending.delete(m.id);
+    return m.error ? waiting.reject(new Error(m.error.message || 'The app refused the request.')) : waiting.resolve(m.result);
+  }
+  if (m.method === 'ui/notifications/tool-result') return show(m.params);
+  if (m.method === 'ui/notifications/tool-cancelled') return status('The cover design was cancelled.');
+  if (m.method === 'ui/notifications/host-context-changed') return applyContext(m.params);
+  if (m.id !== undefined) {
+    if (m.method === 'ping' || m.method === 'ui/resource-teardown') return post({ id: m.id, result: {} });
+    post({ id: m.id, error: { code: -32601, message: 'Method not found' } });
+  }
+});
+
+function applyContext(context) {
+  if (!context) return;
+  if (context.theme) document.documentElement.dataset.theme = context.theme;
+  for (const [name, value] of Object.entries(context.styles?.variables ?? {})) {
+    if (name.startsWith('--') && typeof value === 'string') document.documentElement.style.setProperty(name, value);
+  }
+}
+
+const element = (tag, props = {}, text) => {
+  const node = Object.assign(document.createElement(tag), props);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const bar = document.getElementById('bar');
+// A drawn tick, so it looks the same everywhere (emoji vary between computers).
+function tick(size = 16) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [name, value] of Object.entries({ width: size, height: size, viewBox: '0 0 16 16', 'aria-hidden': 'true' })) svg.setAttribute(name, value);
+  const path = document.createElementNS(ns, 'path');
+  for (const [name, value] of Object.entries({ d: 'M3 8.5l3.2 3.2L13 4.8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(name, value);
+  svg.append(path);
+  return svg;
+}
+function note(text, kind) {
+  const span = element('span', { className: kind === 'done' || kind === 'question' ? `status ${kind}` : 'status', dir: 'auto' });
+  if (kind === 'busy') span.append(element('span', { className: 'spinner' }));
+  if (kind === 'done') span.append(tick(18));
+  span.append(element('span', {}, text));
+  return span;
+}
+const status = (text, kind) => bar.replaceChildren(note(text, kind));
+const NAMES = { poster: 'Poster', framed: 'Storybook', playful: 'Stickers' };
+const action = (label, onClick, secondary) => {
+  const button = element('button', { type: 'button', className: secondary ? 'action secondary' : 'action' }, label);
+  button.addEventListener('click', onClick);
+  return button;
+};
+
+// The pictures are painted on canvases from the bytes already in the result, so they do not
+// depend on the host letting the view load images.
+async function paint(canvases, result, layout) {
+  const picture = (result.content ?? []).find(c => c.type === 'image');
+  if (!picture) throw new Error('no picture in the result');
+  const bytes = Uint8Array.from(atob(picture.data), ch => ch.charCodeAt(0));
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: picture.mimeType }));
+  const scale = bitmap.width / (canvases.length * layout.width + (canvases.length + 1) * layout.gap);
+  canvases.forEach((canvas, i) => {
+    const x = (layout.gap + i * (layout.width + layout.gap)) * scale;
+    canvas.getContext('2d').drawImage(bitmap, x, layout.gap * scale, layout.width * scale, layout.height * scale, 0, 0, canvas.width, canvas.height);
+  });
+  bitmap.close();
+}
+
+function show(result) {
+  const info = result?.structuredContent;
+  if (result?.isError || !info?.options?.length || !info.preview) return status('There are no covers to show. See the reply below.');
+  data = info;
+  document.getElementById('card').textContent = info.cardTitle ? `For “${info.cardTitle}”` : 'For your new card';
+  const grid = document.getElementById('grid');
+  grid.classList.remove('skeleton', 'chosen');
+  grid.replaceChildren(...info.options.map(option => {
+    const card = element('button', { type: 'button', className: 'cover' });
+    card.setAttribute('aria-pressed', 'false');
+    const style = NAMES[option.style] ?? option.style;
+    card.setAttribute('aria-label', `Cover ${option.option}, ${style}`);
+    const canvas = element('canvas', { width: info.preview.width, height: info.preview.height });
+    const art = element('span', { className: 'art' });
+    const mark = element('span', { className: 'tick' });
+    mark.append(tick());
+    art.append(canvas, mark);
+    const name = element('span', { className: 'name' });
+    name.append(element('span', { className: 'number' }, String(option.option)), element('span', {}, style));
+    card.append(art, name);
+    card.addEventListener('click', () => {
+      if (done) return;
+      selected = option;
+      grid.classList.add('chosen');
+      for (const other of grid.children) other.setAttribute('aria-pressed', String(other === card));
+      offer();
+    });
+    return card;
+  }));
+  status('Tap the one you like.');
+  paint([...grid.querySelectorAll('canvas')], result, info.preview).catch(error => {
+    status(`The pictures could not be shown here (${error.message}). Look at the preview in the chat and tap its number.`);
+  });
+}
+
+const canSetDirectly = () => Boolean(data.cardId && host.serverTools);
+
+function offer() {
+  if (canSetDirectly()) {
+    bar.replaceChildren(note(`Cover ${selected.option} selected`), action(`Use this cover`, () => (data.hasCover ? confirmReplace() : setCover(false))));
+  } else {
+    bar.replaceChildren(note(`Cover ${selected.option} selected`), action(`Choose this cover`, tellAssistant));
+  }
+}
+
+// Replacing a picture the card already has takes a second, explicit tap.
+function confirmReplace() {
+  bar.replaceChildren(
+    note('Replace the current cover? The old one is kept in a backup.', 'question'),
+    action('Keep the old one', offer, true),
+    action('Replace it', () => setCover(true)),
+  );
+}
+
+const textOf = result => (result?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+const lock = locked => { for (const b of document.querySelectorAll('button')) b.disabled = locked; };
+
+async function setCover(confirm) {
+  const chosen = selected;
+  lock(true);
+  status('Putting it on the card…', 'busy');
+  try {
+    const result = await request('tools/call', { name: 'set_cover', arguments: { card_id: data.cardId, cover: chosen.cover, ...(confirm ? { confirm: true } : {}) } });
+    const text = textOf(result);
+    if (text.startsWith('Confirmation needed')) {
+      lock(false);
+      data.hasCover = true;
+      return confirmReplace();
+    }
+    if (result?.isError || !text.startsWith('New cover set')) throw new Error(text.split('\n')[0] || 'The cover was not changed.');
+    done = true;
+    status(`Cover ${chosen.option} is on the card`, 'done');
+    if (host.updateModelContext) {
+      request('ui/update-model-context', { content: [{ type: 'text', text: `The parent picked cover ${chosen.option} (${chosen.cover}) in the picker, and it is now set on card ${data.cardId}.` }] }).catch(() => {});
+    }
+  } catch (error) {
+    lock(false);
+    bar.replaceChildren(note(error.message), action('Try again', offer, true));
+  }
+}
+
+async function tellAssistant() {
+  const text = `I choose cover ${selected.option} (${selected.cover})${data.cardId ? ` for card ${data.cardId}` : ''}.`;
+  try {
+    await request('ui/message', { role: 'user', content: [{ type: 'text', text }] });
+    status('Sent to the chat', 'done');
+  } catch {
+    status(`Type in the chat: "Use cover ${selected.option}".`);
+  }
+}
+
+new ResizeObserver(() => notify('ui/notifications/size-changed', { height: Math.ceil(document.documentElement.getBoundingClientRect().height) }))
+  .observe(document.documentElement);
+
+request('ui/initialize', {
+  protocolVersion: '2026-01-26',
+  appInfo: { name: 'yoto-cards-cover-picker', version: '1.0.0' },
+  appCapabilities: { availableDisplayModes: ['inline'] },
+}).then(result => {
+  host = result?.hostCapabilities ?? {};
+  applyContext(result?.hostContext);
+  notify('ui/notifications/initialized', {});
+}).catch(() => status('This app could not show the picker. Choose a number in the chat.'));
+</script>
+</body>
+</html>

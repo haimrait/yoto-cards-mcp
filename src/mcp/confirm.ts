@@ -15,7 +15,7 @@ const ConfirmSchema = z.object({
   confirm: z.boolean().meta({ title: 'Yes, go ahead' }),
 });
 
-function clientCapabilities(server: McpServer, ctx: ServerContext): ClientCapabilities | undefined {
+export function clientCapabilities(server: McpServer, ctx: ServerContext): ClientCapabilities | undefined {
   const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
   return (envelope?.[CLIENT_CAPABILITIES_META_KEY] as ClientCapabilities | undefined) ?? server.server.getClientCapabilities();
 }

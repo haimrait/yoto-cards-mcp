@@ -1,6 +1,6 @@
 {
   "name": "yoto-cards-mcp",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "An independent MCP server and agent skill for building and managing Yoto Make Your Own cards. Works with Yoto; not affiliated with Yoto.",
   "type": "module",
   "license": "Apache-2.0",
@@ -64,5 +64,6 @@
     "kids",
     "podcasts",
     "agent-skills"
-  ]
+  ],
+  "mcpName": "io.github.haimrait/yoto-cards-mcp"
 }

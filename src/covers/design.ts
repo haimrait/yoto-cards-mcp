@@ -10,6 +10,8 @@ import { UserFacingError } from '../util/errors.js';
 /** Portrait Make Your Own cover, as Yoto's "default" cover type expects. */
 export const COVER_WIDTH = 638;
 export const COVER_HEIGHT = 1011;
+/** Where `coverPreview` puts each cover: side by side, `gap` apart. The picker view cuts them out by these. */
+export const COVER_PREVIEW = { width: 300, height: Math.round((300 * COVER_HEIGHT) / COVER_WIDTH), gap: 20 };
 
 export const COVER_STYLES = ['poster', 'framed', 'playful'] as const;
 export type CoverStyle = (typeof COVER_STYLES)[number];
@@ -94,21 +96,6 @@ export function artworkPalette(artwork: CoverInput['artwork']): { accent: Rgb; t
   return { accent: lively[0]?.c ?? tone, tone };
 }
 
-interface Theme {
-  background: Rgb;
-  accent: Rgb;
-  text: Rgb;
-}
-
-function theme(input: CoverInput): Theme {
-  const fromArt = artworkPalette(input.artwork);
-  const accent = parseHex(input.colors?.accent ?? '') ?? fromArt?.accent ?? [255, 138, 101];
-  // Children's covers stay light and cheerful: a pale tint of the accent.
-  const background = parseHex(input.colors?.background ?? '') ?? mix(accent, WHITE, 0.78);
-  const text = parseHex(input.colors?.text ?? '') ?? INK;
-  return { background, accent, text };
-}
-
 const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
 const LTR = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/;
 function isRtl(text: string): boolean {
@@ -119,151 +106,321 @@ function isRtl(text: string): boolean {
   return false;
 }
 
+/** The font has one weight; titles are made chunky with a same-colour stroke of this share of the size. */
+const BOLDEN = 0.05;
+const widths = new Map<string, number>();
+
+/** Width of a line in font-size units, measured with the real font. */
+function emWidth(line: string): number {
+  let width = widths.get(line);
+  if (width === undefined) {
+    const direction = isRtl(line) ? ' direction="rtl"' : '';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="200"><text x="2000" y="140" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="100"${direction}>${escapeXml(line)}</text></svg>`;
+    const box = new Resvg(svg, { font: { fontFiles: [fontFile()], loadSystemFonts: false, defaultFontFamily: FONT_FAMILY } }).getBBox();
+    width = (box?.width ?? [...line].length * 60) / 100 + BOLDEN;
+    if (widths.size > 500) widths.clear();
+    widths.set(line, width);
+  }
+  return width;
+}
+
 /** Breaks a title into at most `maxLines` lines and picks the largest size that fits `width`. */
 export function fitText(text: string, width: number, maxSize: number, maxLines = 3): { lines: string[]; size: number } {
   const words = text.trim().split(/\s+/);
-  for (let size = maxSize; size >= 22; size -= 2) {
-    const perLine = Math.max(1, Math.floor(width / (size * 0.56)));
+  for (let size = maxSize; size >= 26; size -= 4) {
     const lines: string[] = [];
     let line = '';
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
-      if ([...next].length <= perLine) line = next;
+      if (emWidth(next) * size <= width) line = next;
       else {
         if (line) lines.push(line);
         line = word;
       }
     }
     if (line) lines.push(line);
-    if (lines.length <= maxLines && lines.every(l => [...l].length <= perLine)) return { lines, size };
+    if (lines.length <= maxLines && lines.every(l => emWidth(l) * size <= width)) return { lines, size };
   }
-  const size = 22;
-  const perLine = Math.floor(width / (size * 0.56));
-  const flat = words.join(' ');
-  return { lines: [`${[...flat].slice(0, perLine * maxLines - 1).join('')}…`], size };
+  // Too long even when small: cut it, with an ellipsis.
+  const perLine = Math.max(4, Math.floor(width / (26 * 0.6)));
+  const chars = [...words.join(' ')];
+  const lines = Array.from({ length: maxLines }, (_, i) => chars.slice(i * perLine, (i + 1) * perLine).join('').trim()).filter(Boolean);
+  if (chars.length > perLine * maxLines) lines[lines.length - 1] = `${[...lines[lines.length - 1]!].slice(0, -1).join('')}…`;
+  return { lines, size: 26 };
 }
 
-function textBlock(text: string, opts: { x: number; y: number; width: number; maxSize: number; maxLines?: number; fill: Rgb; outline?: Rgb }): { svg: string; height: number } {
+interface TextLook {
+  fill: string;
+  /** A thick border around the letters, for reading over pictures. */
+  outline?: string;
+}
+
+/** Chunky centred text; `y` is the top of the block. */
+function textBlock(text: string, opts: { x: number; y: number; width: number; maxSize: number; maxLines?: number } & TextLook): { svg: string; height: number } {
   const { lines, size } = fitText(text, opts.width, opts.maxSize, opts.maxLines);
-  const lineHeight = Math.round(size * 1.18);
-  const svg = lines
-    .map((line, i) => {
-      const dir = isRtl(line) ? ' direction="rtl" unicode-bidi="embed"' : '';
-      const stroke = opts.outline ? ` stroke="${hex(opts.outline)}" stroke-width="${Math.round(size / 6)}" stroke-linejoin="round" paint-order="stroke"` : '';
-      return `<text x="${opts.x}" y="${opts.y + size + i * lineHeight}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${size}" fill="${hex(opts.fill)}"${stroke}${dir}>${escapeXml(line)}</text>`;
-    })
-    .join('');
-  return { svg, height: lines.length * lineHeight };
+  const lineHeight = Math.round(size * 1.1);
+  const tspan = (line: string, i: number, attributes: string) => {
+    const dir = isRtl(line) ? ' direction="rtl" unicode-bidi="embed"' : '';
+    return `<text x="${opts.x}" y="${opts.y + Math.round(size * 0.88) + i * lineHeight}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${size}" ${attributes}${dir}>${escapeXml(line)}</text>`;
+  };
+  const stroke = (colour: string, share: number) => `fill="${colour}" stroke="${colour}" stroke-width="${(size * share).toFixed(1)}" stroke-linejoin="round"`;
+  const layers = [
+    ...(opts.outline ? lines.map((l, i) => `<g transform="translate(0 ${Math.round(size * 0.08)})" opacity="0.35">${tspan(l, i, stroke('#000000', 0.24))}</g>`) : []),
+    ...(opts.outline ? lines.map((l, i) => tspan(l, i, stroke(opts.outline!, 0.24))) : []),
+    ...lines.map((l, i) => tspan(l, i, stroke(opts.fill, BOLDEN))),
+  ];
+  return { svg: layers.join(''), height: lines.length * lineHeight };
+}
+
+/** Background, scenery and text colours that belong together, with strong contrast for the title. */
+interface Palette {
+  top: string;
+  bottom: string;
+  title: string;
+  outline: string;
+  /** Labels behind the subtitle (and the storybook title). */
+  label: string;
+  labelText: string;
+  hill: string;
+  hillFront: string;
+}
+
+const PALETTES = {
+  night: { top: '#141c46', bottom: '#4f5fb5', title: '#ffffff', outline: '#0d1233', label: '#ffd166', labelText: '#1d1640', hill: '#2c3a80', hillFront: '#1f2a62' },
+  ocean: { top: '#0a6c7f', bottom: '#45c4b8', title: '#ffffff', outline: '#063f4b', label: '#ffe066', labelText: '#083f4a', hill: '#f5d58a', hillFront: '#eec266' },
+  sunset: { top: '#e8434f', bottom: '#ffa45c', title: '#ffffff', outline: '#7a1730', label: '#fff4d6', labelText: '#7a1730', hill: '#7fb84a', hillFront: '#5a9a36' },
+  berry: { top: '#4e2a8c', bottom: '#c74b9b', title: '#ffffff', outline: '#2d1253', label: '#ffe066', labelText: '#2d1253', hill: '#7b3fa6', hillFront: '#5c2b86' },
+  sunny: { top: '#ffc531', bottom: '#ffe58a', title: '#3b1f5c', outline: '#ffffff', label: '#3b1f5c', labelText: '#ffffff', hill: '#8cc84b', hillFront: '#63a83a' },
+  sky: { top: '#2f80ed', bottom: '#a7dcff', title: '#ffffff', outline: '#123f7a', label: '#ffffff', labelText: '#123f7a', hill: '#76c043', hillFront: '#549b2f' },
+} satisfies Record<string, Palette>;
+
+const NIGHT_SUBJECTS = /[🌙🌛🌜🌚🌝🌕⭐🌟✨🌌🌠🚀🪐🛸🦉😴💤🛌]/u;
+
+function hue([r, g, b]: Rgb): number {
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+const darker = (a: string, b: string) => (luminance(parseHex(a) ?? INK) <= luminance(parseHex(b) ?? INK) ? a : b);
+
+/** Shades of one colour (the show's own artwork, or the one the parent asked for), one per layout. */
+function shades(accent: Rgb): [Palette, Palette, Palette] {
+  const dark = hex(mix(accent, INK, 0.72));
+  const onAccent = luminance(accent) > 0.62;
+  const ground = { hill: hex(mix(accent, INK, 0.12)), hillFront: hex(mix(accent, INK, 0.3)) };
+  return [
+    { top: hex(accent), bottom: hex(mix(accent, INK, 0.35)), title: '#ffffff', outline: dark, label: '#ffffff', labelText: dark, ...ground },
+    { top: hex(mix(accent, WHITE, onAccent ? 0.25 : 0.5)), bottom: hex(mix(accent, WHITE, 0.82)), title: '#ffffff', outline: dark, label: dark, labelText: '#ffffff', ...ground },
+    { top: '#fff7e8', bottom: hex(mix(accent, WHITE, 0.7)), title: '#ffffff', outline: dark, label: hex(accent), labelText: onAccent ? dark : '#ffffff', ...ground },
+  ];
+}
+
+/** Three palettes that make the subject stand out: warm behind green, sunny behind blue, night for the sky. */
+function palettesFor(input: CoverInput, heroSvg: Uint8Array | undefined): [Palette, Palette, Palette] {
+  const asked = parseHex(input.colors?.accent ?? '');
+  const fromArt = artworkPalette(input.artwork)?.accent;
+  let chosen: [Palette, Palette, Palette];
+  if (asked ?? fromArt) chosen = shades((asked ?? fromArt)!);
+  else {
+    let names: [keyof typeof PALETTES, keyof typeof PALETTES, keyof typeof PALETTES] = ['ocean', 'sunset', 'berry'];
+    if (NIGHT_SUBJECTS.test(`${input.heroEmoji ?? ''}${input.decorations?.[0] ?? ''}`)) names = ['night', 'berry', 'ocean'];
+    else if (heroSvg) {
+      const colour = artworkPalette({ bytes: heroSvg, mimeType: 'image/svg+xml' })?.accent;
+      const h = colour ? hue(colour) : -1;
+      if (h >= 60 && h < 170) names = ['sunset', 'sky', 'sunny'];
+      else if (h >= 170 && h < 260) names = ['sunny', 'sunset', 'berry'];
+      else if (h >= 260 && h < 330) names = ['sunny', 'sky', 'sunset'];
+      else if (h >= 0) names = ['ocean', 'sky', 'berry'];
+    }
+    chosen = [PALETTES[names[0]], PALETTES[names[1]], PALETTES[names[2]]];
+  }
+  const background = parseHex(input.colors?.background ?? '');
+  const text = parseHex(input.colors?.text ?? '');
+  return chosen.map(p => ({ ...p, ...(background ? { top: hex(background), bottom: hex(background) } : {}), ...(text ? { title: hex(text) } : {}) })) as [Palette, Palette, Palette];
+}
+
+async function emojiSvg(emoji: string, source: SvgSource): Promise<Uint8Array | undefined> {
+  try {
+    const svg = await source(notoFilename(emoji));
+    return svg ? Buffer.from(svg) : undefined;
+  } catch {
+    return undefined; // a picture that cannot be found is simply left out
+  }
 }
 
 async function emojiImages(list: string[] | undefined, source: SvgSource): Promise<string[]> {
-  const out: string[] = [];
-  for (const e of (list ?? []).slice(0, 6)) {
-    try {
-      const svg = await source(notoFilename(e));
-      if (svg) out.push(dataUri(Buffer.from(svg), 'image/svg+xml'));
-    } catch {
-      /* a decoration that cannot be found is simply left out */
-    }
-  }
-  return out;
+  const found = await Promise.all((list ?? []).slice(0, 6).map(e => emojiSvg(e, source)));
+  return found.filter((s): s is Uint8Array => Boolean(s)).map(s => dataUri(s, 'image/svg+xml'));
 }
 
-function picture(href: string, x: number, y: number, w: number, h: number, clipId: string, radius: number): string {
+/** A white die-cut edge with a soft shadow, like a sticker. */
+const STICKER_FILTER = (id: string, edge: number) =>
+  `<filter id="${id}" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">` +
+  `<feGaussianBlur in="SourceAlpha" stdDeviation="${(edge * 0.62).toFixed(1)}" result="soft"/>` +
+  `<feComponentTransfer in="soft" result="grown"><feFuncA type="linear" slope="22" intercept="-1.4"/></feComponentTransfer>` +
+  `<feGaussianBlur in="grown" stdDeviation="7" result="blur"/><feOffset in="blur" dy="10" result="offset"/>` +
+  `<feFlood flood-color="#000000" flood-opacity="0.28"/><feComposite in2="offset" operator="in" result="shadow"/>` +
+  `<feFlood flood-color="#ffffff"/><feComposite in2="grown" operator="in" result="rim"/>` +
+  `<feMerge><feMergeNode in="shadow"/><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+
+const sticker = (href: string, x: number, y: number, size: number, rotate = 0, filter = 'cut') =>
+  `<g transform="rotate(${rotate} ${x + size / 2} ${y + size / 2})"><g filter="url(#${filter})"><image x="${x}" y="${y}" width="${size}" height="${size}" xlink:href="${href}"/></g></g>`;
+
+/** The show's artwork, never redrawn, in a white frame. */
+const framed = (href: string, x: number, y: number, size: number, rotate: number, clipId: string) =>
+  `<g transform="rotate(${rotate} ${x + size / 2} ${y + size / 2})">` +
+  `<rect x="${x - 2}" y="${y + 12}" width="${size + 4}" height="${size + 4}" rx="44" fill="#000000" opacity="0.25"/>` +
+  `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="42" fill="#ffffff"/>` +
+  `<clipPath id="${clipId}"><rect x="${x + 16}" y="${y + 16}" width="${size - 32}" height="${size - 32}" rx="28"/></clipPath>` +
+  `<image x="${x + 16}" y="${y + 16}" width="${size - 32}" height="${size - 32}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice" xlink:href="${href}"/></g>`;
+
+function wrap(body: string, palette: Palette): string {
+  const defs =
+    `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${palette.top}"/><stop offset="1" stop-color="${palette.bottom}"/></linearGradient>` +
+    STICKER_FILTER('cut', 9) +
+    STICKER_FILTER('cut-big', 14);
   return (
-    `<clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}"/></clipPath>` +
-    `<image x="${x}" y="${y}" width="${w}" height="${h}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice" xlink:href="${href}"/>`
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${COVER_WIDTH}" height="${COVER_HEIGHT}" viewBox="0 0 ${COVER_WIDTH} ${COVER_HEIGHT}">` +
+    `<defs>${defs}</defs><rect width="${COVER_WIDTH}" height="${COVER_HEIGHT}" fill="url(#bg)"/>${body}</svg>`
   );
 }
 
-const sticker = (href: string, x: number, y: number, size: number, rotate: number) =>
-  `<g transform="rotate(${rotate} ${x + size / 2} ${y + size / 2})"><image x="${x}" y="${y}" width="${size}" height="${size}" xlink:href="${href}"/></g>`;
+/** A rounded label holding the subtitle, centred on `cx`, top at `y`. */
+function labelled(text: string, cx: number, y: number, palette: Palette, maxWidth = 520): { svg: string; height: number } {
+  const { lines, size } = fitText(text, maxWidth - 64, 48, 2);
+  const width = Math.min(maxWidth, Math.max(...lines.map(l => emWidth(l) * size)) + 72);
+  const block = textBlock(text, { x: cx, y: y + 14, width: maxWidth - 64, maxSize: 48, maxLines: 2, fill: palette.labelText });
+  const height = block.height + 30;
+  return { svg: `<rect x="${cx - width / 2}" y="${y}" width="${width}" height="${height}" rx="${Math.min(40, height / 2)}" fill="${palette.label}"/>${block.svg}`, height };
+}
 
-function wrap(body: string, defs = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${COVER_WIDTH}" height="${COVER_HEIGHT}" viewBox="0 0 ${COVER_WIDTH} ${COVER_HEIGHT}"><defs>${defs}</defs>${body}</svg>`;
+const labelHeight = (text: string) => {
+  const { lines, size } = fitText(text, 456, 48, 2);
+  return lines.length * Math.round(size * 1.1) + 30;
+};
+
+interface Pictures {
+  hero?: string;
+  art?: string;
+  decorations: string[];
+}
+
+/** Long titles may use a fourth line rather than shrink further. */
+const titleLines = (title: string) => ([...title].length > 30 ? 4 : 3);
+
+/** Bold poster: a huge title, light rays, and one big subject. */
+function poster(input: CoverInput, p: Palette, { hero, art, decorations }: Pictures): string {
+  const cx = COVER_WIDTH / 2;
+  const title = textBlock(input.title, { x: cx, y: 54, width: COVER_WIDTH - 90, maxSize: 124, maxLines: titleLines(input.title), fill: p.title, outline: p.outline });
+  const bottom = input.subtitle ? COVER_HEIGHT - 44 - labelHeight(input.subtitle) : COVER_HEIGHT - 50;
+  const top = 54 + title.height + 30;
+  const size = Math.max(260, Math.min(art ? 520 : 470, bottom - top - (art ? 56 : 24)));
+  const y = top + Math.max(0, (bottom - top - size) / 2);
+  const middle = y + size / 2;
+  const rays = Array.from({ length: 14 }, (_, i) => {
+    const point = (a: number) => `${(cx + Math.cos(a) * 900).toFixed(0)} ${(middle + Math.sin(a) * 900).toFixed(0)}`;
+    const from = (i * Math.PI * 2) / 14;
+    return `<path d="M${cx} ${middle} L${point(from)} L${point(from + Math.PI / 14)} Z" fill="#ffffff" opacity="0.11"/>`;
+  }).join('');
+  const main = art ? framed(art, cx - size / 2, y, size, -2, 'poster-art') : hero ? sticker(hero, cx - size / 2, y, size, -4, 'cut-big') : '';
+  const slots: [number, number, number][] = [
+    [26, y + 6, -14],
+    [COVER_WIDTH - 140, y + 30, 14],
+    [30, y + size - 120, 12],
+    [COVER_WIDTH - 144, y + size - 100, -12],
+  ];
+  const extras = decorations.slice(0, 4).map((d, i) => sticker(d, slots[i]![0], slots[i]![1], 112, slots[i]![2])).join('');
+  const label = input.subtitle ? labelled(input.subtitle, cx, bottom, p).svg : '';
+  return wrap(`${rays}${main}${extras}${title.svg}${label}`, p);
+}
+
+/** Storybook scene: the subject standing on rolling hills under a sky full of things from the story. */
+function storybook(input: CoverInput, p: Palette, { hero, art, decorations }: Pictures): string {
+  const cx = COVER_WIDTH / 2;
+  const heading = fitText(input.title, COVER_WIDTH - 140, 96, titleLines(input.title));
+  const cardHeight = heading.lines.length * Math.round(heading.size * 1.1) + 56;
+  const title = textBlock(input.title, { x: cx, y: 62, width: COVER_WIDTH - 140, maxSize: 96, maxLines: titleLines(input.title), fill: p.labelText });
+  const card = `<rect x="38" y="46" width="${COVER_WIDTH - 76}" height="${cardHeight}" rx="44" fill="#000000" opacity="0.22"/><rect x="38" y="36" width="${COVER_WIDTH - 76}" height="${cardHeight}" rx="44" fill="${p.label}"/>`;
+  const ground = 770;
+  const hills =
+    `<path d="M0 ${ground - 40} C 150 ${ground - 150}, 330 ${ground - 20}, ${COVER_WIDTH} ${ground - 110} V ${COVER_HEIGHT} H 0 Z" fill="${p.hill}"/>` +
+    `<path d="M0 ${ground + 50} C 220 ${ground - 60}, 420 ${ground + 130}, ${COVER_WIDTH} ${ground + 20} V ${COVER_HEIGHT} H 0 Z" fill="${p.hillFront}"/>`;
+  const room = ground + 50 - (36 + cardHeight) - 40;
+  const size = Math.max(240, Math.min(art ? 440 : 430, room));
+  const y = ground + 50 - size;
+  const main = art ? framed(art, cx - size / 2, y - 20, size, 0, 'story-art') : hero ? sticker(hero, cx - size / 2, y, size, 0, 'cut-big') : '';
+  const sky = 36 + cardHeight + 16;
+  const slots: [number, number, number, number][] = [
+    [30, sky, 104, -10],
+    [COVER_WIDTH - 140, sky + 22, 110, 10],
+    [40, sky + 190, 78, 8],
+    [COVER_WIDTH - 112, sky + 200, 76, -8],
+    [22, ground + 4, 96, -6],
+    [COVER_WIDTH - 118, ground + 4, 96, 6],
+  ];
+  const extras = decorations.map((d, i) => (slots[i] ? sticker(d, ...slots[i]!) : '')).join('');
+  const label = input.subtitle ? labelled(input.subtitle, cx, COVER_HEIGHT - 44 - labelHeight(input.subtitle), p).svg : '';
+  const twinkles = Array.from({ length: 22 }, (_, i) => `<circle cx="${((i * 173) % 600) + 19}" cy="${sky + ((i * 97) % 360)}" r="${2 + (i % 3) * 2}" fill="#ffffff" opacity="0.7"/>`).join('');
+  return wrap(`${twinkles}${hills}${card}${title.svg}${extras}${main}${label}`, p);
+}
+
+/** Sticker collage: confetti, big tilted stickers and a title on a slanted block. */
+function collage(input: CoverInput, p: Palette, { hero, art, decorations }: Pictures): string {
+  const cx = COVER_WIDTH / 2;
+  const heading = fitText(input.title, COVER_WIDTH - 130, 104, titleLines(input.title));
+  const titleHeight = heading.lines.length * Math.round(heading.size * 1.1);
+  const subtitleHeight = input.subtitle ? labelHeight(input.subtitle) + 18 : 0;
+  const blockHeight = titleHeight + 60;
+  const blockTop = COVER_HEIGHT - 40 - blockHeight - subtitleHeight;
+  const colours = [p.label, p.hill, '#ff6b6b', '#4dc4ff', '#ffd23f'];
+  const confetti = Array.from({ length: 46 }, (_, i) => {
+    const x = (i * 151) % 610 + 14;
+    const y = (i * 227) % 970 + 18;
+    const colour = colours[i % colours.length];
+    return i % 3 === 0
+      ? `<circle cx="${x}" cy="${y}" r="${7 + (i % 4) * 3}" fill="${colour}"/>`
+      : `<rect x="${x}" y="${y}" width="${12 + (i % 3) * 6}" height="${30 + (i % 2) * 8}" rx="6" fill="${colour}" transform="rotate(${(i * 47) % 180} ${x} ${y})"/>`;
+  }).join('');
+  const size = Math.max(250, Math.min(art ? 480 : 450, blockTop - 110));
+  const y = Math.max(40, (blockTop - size) / 2);
+  const main = art ? framed(art, cx - size / 2, y, size, -5, 'collage-art') : hero ? sticker(hero, cx - size / 2, y, size, -8, 'cut-big') : '';
+  const slots: [number, number, number, number][] = [
+    [28, 36, 132, -16],
+    [COVER_WIDTH - 166, 44, 128, 15],
+    [22, blockTop - 158, 124, 12],
+    [COVER_WIDTH - 156, blockTop - 150, 132, -14],
+  ];
+  const extras = decorations.slice(0, 4).map((d, i) => sticker(d, ...slots[i]!)).join('');
+  const block =
+    `<g transform="rotate(-3 ${cx} ${blockTop + blockHeight / 2})"><rect x="30" y="${blockTop + 10}" width="${COVER_WIDTH - 60}" height="${blockHeight}" rx="34" fill="#000000" opacity="0.22"/>` +
+    `<rect x="30" y="${blockTop}" width="${COVER_WIDTH - 60}" height="${blockHeight}" rx="34" fill="${darker(p.outline, p.title)}"/>` +
+    textBlock(input.title, { x: cx, y: blockTop + 30, width: COVER_WIDTH - 130, maxSize: 104, maxLines: titleLines(input.title), fill: '#ffffff' }).svg +
+    '</g>';
+  const label = input.subtitle ? labelled(input.subtitle, cx, blockTop + blockHeight + 22, p).svg : '';
+  return wrap(`${confetti}${main}${extras}${block}${label}`, p);
 }
 
 /**
- * Builds one cover as SVG. Every layout keeps important content 28px inside
+ * Builds one cover option. Text and pictures stay at least about 24 px inside
  * the edge, because a printed sticker loses a little at the rounded corners.
  */
 async function coverSvg(style: CoverStyle, input: CoverInput, emojiSource: SvgSource): Promise<string> {
-  const t = theme(input);
-  const decorations = await emojiImages(input.decorations, emojiSource);
-  const [hero] = input.artwork ? [] : await emojiImages(input.heroEmoji ? [input.heroEmoji] : (input.decorations ?? []).slice(0, 1), emojiSource);
-  const art = input.artwork ? dataUri(input.artwork.bytes, input.artwork.mimeType) : undefined;
-  const cx = COVER_WIDTH / 2;
-  const onAccent = luminance(t.accent) > 0.6 ? INK : WHITE;
-
-  if (style === 'poster') {
-    // The picture fills the top; a solid band carries the title.
-    const band = 380;
-    const top = COVER_HEIGHT - band;
-    const title = textBlock(input.title, { x: cx, y: top + 46, width: COVER_WIDTH - 90, maxSize: 70, fill: onAccent });
-    const sub = input.subtitle ? textBlock(input.subtitle, { x: cx, y: top + 66 + title.height, width: COVER_WIDTH - 110, maxSize: 38, maxLines: 2, fill: onAccent }) : undefined;
-    const main = art
-      ? `<image x="0" y="0" width="${COVER_WIDTH}" height="${top + 40}" preserveAspectRatio="xMidYMid slice" xlink:href="${art}"/>`
-      : `<rect width="${COVER_WIDTH}" height="${top + 40}" fill="${hex(t.background)}"/>` + (hero ? sticker(hero, cx - 190, 120, 380, 0) : '');
-    const row = decorations.slice(0, 4).map((d, i, all) => sticker(d, cx - (all.length * 86) / 2 + i * 86 + 8, top - 52, 70, (i % 2 ? 1 : -1) * 8)).join('');
-    return wrap(
-      `${main}<path d="M0 ${top} Q ${cx} ${top - 60} ${COVER_WIDTH} ${top} V ${COVER_HEIGHT} H 0 Z" fill="${hex(t.accent)}"/>${row}${title.svg}${sub?.svg ?? ''}`,
-    );
-  }
-
-  if (style === 'framed') {
-    // A storybook page: title on top, the picture framed in the middle, things from the content around it.
-    const title = textBlock(input.title, { x: cx, y: 54, width: COVER_WIDTH - 80, maxSize: 66, fill: WHITE, outline: t.text });
-    const frameY = Math.max(250, 70 + title.height + 40);
-    const frame = 430;
-    const fx = cx - frame / 2;
-    const inner = art ? picture(art, fx + 16, frameY + 16, frame - 32, frame - 32, 'framed-art', 26) : hero ? sticker(hero, fx + 45, frameY + 45, frame - 90, 0) : '';
-    const corners: [number, number, number][] = [
-      [fx - 52, frameY - 50, -14],
-      [fx + frame - 62, frameY - 56, 12],
-      [fx - 58, frameY + frame - 70, 10],
-      [fx + frame - 56, frameY + frame - 64, -12],
-      [cx - 46, frameY + frame + 26, 0],
-      [cx - 46, frameY - 100, 0],
-    ];
-    const deco = decorations.map((d, i) => (corners[i] ? sticker(d, corners[i]![0], corners[i]![1], 104, corners[i]![2]) : '')).join('');
-    const subY = Math.min(frameY + frame + (decorations.length > 4 ? 140 : 40), COVER_HEIGHT - 130);
-    const sub = input.subtitle ? textBlock(input.subtitle, { x: cx, y: subY, width: COVER_WIDTH - 100, maxSize: 40, maxLines: 2, fill: t.text }) : undefined;
-    return wrap(
-      `<rect width="${COVER_WIDTH}" height="${COVER_HEIGHT}" fill="url(#bg)"/>` +
-        `<rect x="${fx + 10}" y="${frameY + 16}" width="${frame}" height="${frame}" rx="40" fill="${hex(mix(t.accent, INK, 0.45))}" opacity="0.35"/>` +
-        `<rect x="${fx}" y="${frameY}" width="${frame}" height="${frame}" rx="40" fill="#ffffff"/>${inner}${deco}${title.svg}${sub?.svg ?? ''}`,
-      `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(mix(t.accent, WHITE, 0.25))}"/><stop offset="1" stop-color="${hex(t.background)}"/></linearGradient>`,
-    );
-  }
-
-  // playful: polka dots, the picture in a round badge, stickers everywhere, title in a bubble.
-  const dots = Array.from({ length: 18 }, (_, i) => {
-    const x = ((i * 137) % 600) + 20;
-    const y = ((i * 263) % 960) + 25;
-    return `<circle cx="${x}" cy="${y}" r="${14 + (i % 4) * 7}" fill="${hex(mix(t.accent, WHITE, 0.55 + (i % 3) * 0.12))}"/>`;
-  }).join('');
-  const r = 200;
-  const badgeY = 430;
-  const badge = art
-    ? `<clipPath id="round"><circle cx="${cx}" cy="${badgeY}" r="${r}"/></clipPath><circle cx="${cx}" cy="${badgeY}" r="${r + 16}" fill="${hex(t.accent)}"/><image x="${cx - r}" y="${badgeY - r}" width="${r * 2}" height="${r * 2}" clip-path="url(#round)" preserveAspectRatio="xMidYMid slice" xlink:href="${art}"/>`
-    : `<circle cx="${cx}" cy="${badgeY}" r="${r + 16}" fill="${hex(t.accent)}"/><circle cx="${cx}" cy="${badgeY}" r="${r}" fill="#ffffff"/>` +
-      (hero ? sticker(hero, cx - 140, badgeY - 140, 280, 0) : '');
-  const spots: [number, number, number, number][] = [
-    [40, 60, 120, -12],
-    [470, 70, 110, 14],
-    [30, 520, 100, 10],
-    [500, 500, 104, -10],
-    [80, 210, 84, 18],
-    [470, 250, 90, -16],
-  ];
-  const deco = decorations.map((d, i) => (spots[i] ? sticker(d, ...spots[i]!) : '')).join('');
-  const titleText = textBlock(input.title, { x: cx, y: 690, width: COVER_WIDTH - 120, maxSize: 60, fill: onAccent });
-  const bubbleH = titleText.height + 50;
-  const sub = input.subtitle ? textBlock(input.subtitle, { x: cx, y: 690 + bubbleH + 16, width: COVER_WIDTH - 110, maxSize: 38, maxLines: 2, fill: t.text }) : undefined;
-  return wrap(
-    `<rect width="${COVER_WIDTH}" height="${COVER_HEIGHT}" fill="${hex(t.background)}"/>${dots}${badge}${deco}` +
-      `<rect x="44" y="672" width="${COVER_WIDTH - 88}" height="${bubbleH}" rx="${Math.min(60, bubbleH / 2)}" fill="${hex(t.accent)}"/>${titleText.svg}${sub?.svg ?? ''}`,
-  );
+  // Without artwork or a main emoji, the first decoration takes the main place.
+  const heroEmoji = input.artwork ? undefined : (input.heroEmoji ?? input.decorations?.[0]);
+  const heroSvg = heroEmoji ? await emojiSvg(heroEmoji, emojiSource) : undefined;
+  const decorations = await emojiImages(input.heroEmoji || input.artwork ? input.decorations : input.decorations?.slice(1), emojiSource);
+  const pictures: Pictures = {
+    ...(heroSvg ? { hero: dataUri(heroSvg, 'image/svg+xml') } : {}),
+    ...(input.artwork ? { art: dataUri(input.artwork.bytes, input.artwork.mimeType) } : {}),
+    decorations,
+  };
+  const [first, second, third] = palettesFor(input, heroSvg);
+  if (style === 'poster') return poster(input, first, pictures);
+  if (style === 'framed') return storybook(input, second, pictures);
+  return collage(input, third, pictures);
 }
 
 export interface RenderedCover {
@@ -280,9 +437,7 @@ export async function renderCovers(input: CoverInput, styles: readonly CoverStyl
 
 /** The options side by side, numbered, small enough to send back in a chat. */
 export function coverPreview(covers: RenderedCover[]): Uint8Array {
-  const w = 300;
-  const h = Math.round((w * COVER_HEIGHT) / COVER_WIDTH);
-  const gap = 20;
+  const { width: w, height: h, gap } = COVER_PREVIEW;
   const width = covers.length * w + (covers.length + 1) * gap;
   const height = h + gap * 2 + 50;
   const items = covers

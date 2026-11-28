@@ -41,6 +41,8 @@ const tools = (await client.listTools()).tools.map(t => t.name);
 check(tools.includes('create_card') && tools.includes('read_youtube'), `${tools.length} tools listed`);
 const resources = (await client.listResources()).resources.map(r => r.uri);
 check(resources.includes('skill://yoto-cards/SKILL.md'), 'the skill is served');
+const view = (await client.readResource({ uri: 'ui://yoto-cards/cover-picker.html' })).contents[0];
+check(view.mimeType === 'text/html;profile=mcp-app' && view.text.includes('ui/initialize'), 'the cover picker screen is packaged');
 const icon = await client.callTool({ name: 'make_icon', arguments: { grid: Array(16).fill('a'.repeat(16)), palette: { a: '#ff0000' } } });
 check(!icon.isError && icon.content.some(c => c.type === 'image'), 'an icon preview is drawn');
 await client.close();

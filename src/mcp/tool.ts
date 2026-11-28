@@ -12,12 +12,12 @@ type Result = CallToolResult | InputRequiredResult;
 export function defineTool<S extends z.ZodObject>(
   server: McpServer,
   name: string,
-  spec: { title: string; description: string; input: S; annotations?: ToolAnnotations },
+  spec: { title: string; description: string; input: S; annotations?: ToolAnnotations; meta?: Record<string, unknown> },
   handler: (args: z.infer<S>, ctx: ServerContext) => Promise<Result>,
 ): void {
   server.registerTool(
     name,
-    { title: spec.title, description: spec.description, inputSchema: spec.input, annotations: { title: spec.title, ...spec.annotations } },
+    { title: spec.title, description: spec.description, inputSchema: spec.input, annotations: { title: spec.title, ...spec.annotations }, ...(spec.meta ? { _meta: spec.meta } : {}) },
     (async (args: z.infer<S>, ctx: ServerContext): Promise<Result> => {
       try {
         return await handler(args, ctx);
