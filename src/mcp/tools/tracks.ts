@@ -7,7 +7,7 @@ import { startAddTracks } from '../../jobs/tracks.js';
 import { approvePlan, canAskWithForm, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
-import { CardIdInput, describeJob, planLines, toTrackRequests, TrackInput, WaitInput } from './shared.js';
+import { CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
 
 const TrackNumber = z.number().int().min(1).max(100);
 
@@ -27,15 +27,18 @@ export function registerTrackTools(server: McpServer, app: App): void {
         position: TrackNumber.optional().describe('Insert before this track number. Default: at the end.'),
         normalize_volume: z.boolean().optional().describe('Ask Yoto to even out loudness while transcoding.'),
         wait_seconds: WaitInput,
+        confirm: ConfirmRightsInput,
       }),
       annotations: WRITE,
     },
-    async ({ card_id, tracks, position, normalize_volume, wait_seconds }, ctx) => {
+    async ({ card_id, tracks, position, normalize_volume, wait_seconds, confirm }, ctx) => {
       const requests = toTrackRequests(tracks);
-      if (canAskWithForm(server, ctx)) {
+      const youtube = hasYoutube(requests);
+      if (youtube || canAskWithForm(server, ctx)) {
         const card = await app.cards.get(card_id);
         const where = position ? `before track ${position}` : 'at the end';
-        const approval = approvePlan(server, ctx, `Add ${requests.length} track(s) to "${card.title}" (${where})?\n${planLines(requests)}`);
+        const message = `Add ${requests.length} track(s) to "${card.title}" (${where})?\n${planLines(requests)}${youtube ? `\n\n${YOUTUBE_RIGHTS}` : ''}`;
+        const approval = youtube ? confirmAction(server, ctx, message, confirm) : approvePlan(server, ctx, message);
         if (!approval.confirmed) return approval.result;
       }
       const job = await startAddTracks(

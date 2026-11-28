@@ -18,6 +18,7 @@ import { registerPlayerTools } from './tools/players.js';
 import { registerPodcastTools } from './tools/podcasts.js';
 import { registerProfileTools } from './tools/profiles.js';
 import { registerTrackTools } from './tools/tracks.js';
+import { registerYoutubeTools } from './tools/youtube.js';
 
 export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.1.0' } as const;
 
@@ -34,7 +35,7 @@ Rules:
 - One card holds at most 100 tracks and 5 hours (500 MB); one track at most 60 minutes (100 MB). Plan splits before uploading.
 - Every change is backed up automatically; list_backups and restore_card undo mistakes.
 - Destructive actions (delete_card, remove_tracks, restore_card, replacing a cover) ask the parent to confirm. Never set confirm: true unless the parent clearly agreed in this conversation.
-- Use audio the family owns or that is published for download (podcast feeds, the creator's own files, open archives).
+- Use audio the family owns or that is published for download (podcast feeds, the creator's own files, open archives). YouTube links work locally only for audio the family has the right to use (their own, Creative Commons, or with permission); the parent confirms this.
 - Child profiles hold as little as possible (nickname, birth month and year, languages, interests) and stay on this computer; never store surnames, schools or other identifying details.
 - After changes, remind the parent to sync the player if they do not see them.
 If the yoto-cards skill is available, load it for the step-by-step workflows.`;
@@ -74,6 +75,7 @@ export function buildServer(app: App, skills?: SkillCatalog): McpServer {
   registerTrackTools(server, app);
   registerArtTools(server, app);
   registerFeedTools(server, app);
+  if (app.config.allowYoutube) registerYoutubeTools(server, app);
   registerPodcastTools(server, app);
   registerLabelTools(server, app);
   registerProfileTools(server, app);

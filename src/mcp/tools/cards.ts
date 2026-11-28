@@ -8,7 +8,7 @@ import { CARD_LANGUAGES, CATEGORIES } from '../../yoto/types.js';
 import { approvePlan, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
-import { CardIdInput, describeJob, planLines, toTrackRequests, TrackInput, WaitInput } from './shared.js';
+import { CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
 
 const DetailsInput = {
   description: z.string().max(2000).optional().describe('Short description shown in the Yoto app.'),
@@ -75,11 +75,12 @@ export function registerCardTools(server: McpServer, app: App): void {
         tracks: z.array(TrackInput).max(100).optional(),
         normalize_volume: z.boolean().optional().describe('Ask Yoto to even out loudness while transcoding.'),
         wait_seconds: WaitInput,
+        confirm: ConfirmRightsInput,
         ...DetailsInput,
       }),
       annotations: WRITE,
     },
-    async ({ title, tracks, normalize_volume, wait_seconds, description, category, languages, min_age, max_age }, ctx) => {
+    async ({ title, tracks, normalize_volume, wait_seconds, confirm, description, category, languages, min_age, max_age }, ctx) => {
       const metadata = {
         ...(description ? { description } : {}),
         ...(category ? { category } : {}),
@@ -93,7 +94,9 @@ export function registerCardTools(server: McpServer, app: App): void {
         return ok(`Created the empty card "${card.title}". Add tracks with add_tracks.`, { cardId: card.cardId });
       }
       const requests = toTrackRequests(tracks);
-      const approval = approvePlan(server, ctx, `Create the Yoto card "${title}" with ${requests.length} track(s)?\n${planLines(requests)}`);
+      const youtube = hasYoutube(requests);
+      const message = `Create the Yoto card "${title}" with ${requests.length} track(s)?\n${planLines(requests)}${youtube ? `\n\n${YOUTUBE_RIGHTS}` : ''}`;
+      const approval = youtube ? confirmAction(server, ctx, message, confirm) : approvePlan(server, ctx, message);
       if (!approval.confirmed) return approval.result;
       const job = await startCreateCard({ cards: app.cards, jobs: app.jobs, sourceOptions: app.sourceOptions, normalizeVolume: normalize_volume }, draft, requests);
       const latest = (await app.jobs.wait(job.jobId, (wait_seconds ?? 25) * 1000)) ?? job;

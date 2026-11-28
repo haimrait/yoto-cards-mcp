@@ -9,13 +9,17 @@ import { UserFacingError } from '../util/errors.js';
 import { CARD_LIMITS } from '../yoto/types.js';
 import { assertPublicUrl, downloadAgent } from './netguard.js';
 import { sniff, type SniffResult } from './sniff.js';
+import { downloadYoutubeAudio, parseYoutubeUrl, type YoutubeAccess } from './youtube.js';
 
-export type MediaSource = { url: string } | { path: string };
+/** `youtube` is a video link, downloaded with yt-dlp on this computer. */
+export type MediaSource = { url: string } | { path: string } | { youtube: string };
 
 export interface SourceOptions {
   tmpDir: string;
   allowLocalFiles: boolean;
   allowPrivateNetwork: boolean;
+  /** Absent or disabled where the server is not on the family's own computer. */
+  youtube?: YoutubeAccess;
 }
 
 export interface PreparedAudio {
@@ -39,6 +43,7 @@ const MAX_REDIRECTS = 10;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export function describeSource(source: MediaSource): string {
+  if ('youtube' in source) return source.youtube;
   return 'url' in source ? source.url : source.path;
 }
 
@@ -132,8 +137,9 @@ function rejectUnlessAudio(result: SniffResult, where: string): asserts result i
 }
 
 /** Downloads or opens an audio source, verifies it is audio, and hashes it for upload. */
-export async function prepareAudio(source: MediaSource, opts: SourceOptions): Promise<PreparedAudio> {
+export async function prepareAudio(source: MediaSource, opts: SourceOptions, signal?: AbortSignal): Promise<PreparedAudio> {
   if ('path' in source) return prepareLocalAudio(source.path, opts);
+  if ('youtube' in source) return prepareYoutubeAudio(source.youtube, opts, signal);
 
   const { response, finalUrl } = await guardedFetch(source.url, opts, 'audio/*,*/*;q=0.5');
   const declared = Number(response.headers.get('content-length'));
@@ -196,33 +202,43 @@ async function prepareLocalAudio(rawPath: string, opts: SourceOptions): Promise<
   }
   if (!isAbsolute(rawPath)) throw new UserFacingError('bad_path', `Use an absolute file path (got "${rawPath}").`);
   const filePath = resolve(rawPath);
+  const inspected = await inspectAudioFile(filePath, basename(filePath));
+  return { ...inspected, suggestedTitle: titleFromName(basename(filePath)), cleanup: async () => undefined };
+}
+
+async function prepareYoutubeAudio(link: string, opts: SourceOptions, signal?: AbortSignal): Promise<PreparedAudio> {
+  const { filePath, video } = await downloadYoutubeAudio(parseYoutubeUrl(link), opts.youtube, opts.tmpDir, signal);
+  const cleanup = () => rm(filePath, { force: true });
+  try {
+    const inspected = await inspectAudioFile(filePath, 'that YouTube download');
+    return { ...inspected, suggestedTitle: video.title.slice(0, 120), cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+/** Checks a file on disk is audio within Yoto's per-track size, and hashes it. */
+async function inspectAudioFile(filePath: string, where: string): Promise<Omit<PreparedAudio, 'suggestedTitle' | 'cleanup'>> {
   const info = await stat(filePath).catch(() => undefined);
   if (!info?.isFile()) throw new UserFacingError('file_not_found', `No file at ${filePath}.`);
   if (info.size > CARD_LIMITS.maxTrackBytes) {
-    throw new UserFacingError('too_large', `${basename(filePath)} is ${Math.round(info.size / 1048576)} MB; a single Yoto track can be at most 100 MB.`);
+    throw new UserFacingError('too_large', `${where} is ${Math.round(info.size / 1048576)} MB; a single Yoto track can be at most 100 MB.`);
   }
   const handle = await open(filePath, 'r');
   const head = new Uint8Array(64);
   await handle.read(head, 0, 64, 0);
   await handle.close();
   const detected = sniff(head);
-  rejectUnlessAudio(detected, basename(filePath));
+  rejectUnlessAudio(detected, where);
 
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(filePath)) hash.update(chunk as Buffer);
-  return {
-    filePath,
-    sha256: hash.digest('hex'),
-    bytes: info.size,
-    mimeType: detected.mimeType,
-    format: detected.format,
-    suggestedTitle: titleFromName(basename(filePath)),
-    cleanup: async () => undefined,
-  };
+  return { filePath, sha256: hash.digest('hex'), bytes: info.size, mimeType: detected.mimeType, format: detected.format };
 }
 
 /** Loads an image for an icon or cover, verifying it really is an image. */
-export async function prepareImage(source: MediaSource, opts: SourceOptions): Promise<PreparedImage> {
+export async function prepareImage(source: { url: string } | { path: string }, opts: SourceOptions): Promise<PreparedImage> {
   let bytes: Uint8Array<ArrayBuffer>;
   let name: string;
   if ('path' in source) {

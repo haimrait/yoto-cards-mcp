@@ -8,6 +8,7 @@ import { IconDrafts } from './icons/drafts.js';
 import { cachedNotoSource, type SvgSource } from './icons/emoji.js';
 import { JobManager } from './jobs/jobs.js';
 import type { SourceOptions } from './media/source.js';
+import { type YtDlpRunner, ytDlpRunner } from './media/youtube.js';
 import { mqttLink, type PlayerLink } from './players/link.js';
 import { PlayerService } from './players/players.js';
 import { Profiles } from './profiles/profiles.js';
@@ -34,7 +35,7 @@ export interface App {
   players: PlayerService;
 }
 
-export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch; playerLink?: PlayerLink } = {}): App {
+export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch; playerLink?: PlayerLink; ytDlp?: YtDlpRunner } = {}): App {
   const store = overrides.store ?? new FileStore(config.dataDir);
   const fetchFn = overrides.fetch ?? fetch;
   const tokens = new TokenManager(config, store, fetchFn);
@@ -51,6 +52,7 @@ export function createApp(config: Config, overrides: { store?: Store; fetch?: Fe
       tmpDir: join(config.dataDir, 'tmp'),
       allowLocalFiles: config.allowLocalFiles,
       allowPrivateNetwork: config.allowPrivateNetwork,
+      youtube: { enabled: config.allowYoutube, run: overrides.ytDlp ?? ytDlpRunner(config.ytDlpPath) },
     },
     iconDrafts: new IconDrafts(store),
     coverDrafts: new CoverDrafts(store),

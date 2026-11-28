@@ -3,6 +3,7 @@ import * as z from 'zod/v4';
 import { normalizeIconRef } from '../../cards/icons.js';
 import type { JobRecord } from '../../jobs/jobs.js';
 import type { TrackRequest } from '../../jobs/tracks.js';
+import { isYoutubeUrl, parseYoutubeUrl } from '../../media/youtube.js';
 import { UserFacingError } from '../../util/errors.js';
 
 export const CardIdInput = z.string().min(1).max(32).describe('The card ID from list_cards (5 characters, e.g. "a1B2c").');
@@ -17,7 +18,13 @@ export const WaitInput = z
 
 /** Flat on purpose: some clients handle `oneOf` schemas badly. Exactly one source field per track. */
 export const TrackInput = z.object({
-  url: z.string().optional().describe('Link to an audio file: a podcast episode enclosure, a direct MP3/M4A/OGG/FLAC/WAV link.'),
+  url: z
+    .string()
+    .optional()
+    .describe(
+      'Link to an audio file (a podcast episode enclosure, a direct MP3/M4A/OGG/FLAC/WAV link), or a YouTube video link ' +
+        '(local use only, and only audio the family has the right to use; see read_youtube).',
+    ),
   path: z.string().optional().describe('Absolute path to an audio file on the computer running this server (local use only).'),
   stream_url: z.string().optional().describe('Link the player streams live each time it plays instead of storing it (radio, a URL whose audio changes). Needs wifi.'),
   stream_format: z.enum(['mp3', 'aac', 'ogg', 'opus']).optional().describe('Audio format of stream_url, if not obvious from the link.'),
@@ -36,20 +43,34 @@ export function toTrackRequests(items: TrackInputT[]): TrackRequest[] {
       icon = normalizeIconRef(item.icon);
       if (!icon) throw new UserFacingError('bad_icon', `Track ${n}: "${item.icon}" is not an icon reference. Use a "yoto:#…" value from search_icons.`);
     }
+    if (item.stream_url && isYoutubeUrl(item.stream_url)) {
+      throw new UserFacingError('bad_track', `Track ${n}: YouTube cannot be streamed by the player. Pass the YouTube link as url instead.`);
+    }
     const title = item.title?.trim() || undefined;
     if (item.stream_url) {
       if (!title) throw new UserFacingError('bad_track', `Track ${n}: streams need a title.`);
       return { stream: { url: item.stream_url, ...(item.stream_format ? { format: item.stream_format } : {}) }, title, ...(icon ? { icon } : {}) };
     }
-    const source = item.url ? { url: item.url } : { path: item.path! };
+    const source = item.url ? (isYoutubeUrl(item.url) ? { youtube: parseYoutubeUrl(item.url).url } : { url: item.url }) : { path: item.path! };
     return { source, ...(title ? { title } : {}), ...(icon ? { icon } : {}) };
   });
 }
+
+export const ConfirmRightsInput = z
+  .boolean()
+  .optional()
+  .describe('Only when the tracks include YouTube links: set true after the parent confirmed in this conversation that the family has the right to use that audio.');
+
+export const YOUTUBE_RIGHTS =
+  'YouTube audio: only use videos the family has the right to use (their own, Creative Commons, or with the creator\'s permission).';
+
+export const hasYoutube = (requests: TrackRequest[]) => requests.some(r => 'source' in r && 'youtube' in r.source);
 
 /** "1. Title (example.com)" lines for a plan the parent approves; long lists are shortened. */
 export function planLines(requests: TrackRequest[], max = 12): string {
   const label = (r: TrackRequest): string => {
     if ('stream' in r) return `${r.title} (stream from ${hostOf(r.stream.url)})`;
+    if ('youtube' in r.source) return `${r.title ?? r.source.youtube} (YouTube)`;
     const where = 'url' in r.source ? hostOf(r.source.url) : 'this computer';
     const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : r.source.path.split('/').pop());
     return `${name} (${where})`;

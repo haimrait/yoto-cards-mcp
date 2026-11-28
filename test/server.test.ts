@@ -60,7 +60,7 @@ describe('MCP server', () => {
     expect(names).toEqual(
       [
         'account_status', 'add_tracks', 'cancel_job', 'create_card', 'delete_card', 'finish_sign_in', 'get_card', 'get_job', 'list_backups', 'list_child_profiles',
-        'add_new_episodes', 'delete_child_profile', 'design_cover', 'discover_content', 'follow_podcast', 'list_cards', 'list_jobs', 'make_icon', 'make_labels', 'move_track', 'podcast_updates', 'read_feed', 'record_suggestion', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'save_child_profile', 'search_icons',
+        'add_new_episodes', 'delete_child_profile', 'design_cover', 'discover_content', 'follow_podcast', 'list_cards', 'list_jobs', 'make_icon', 'make_labels', 'move_track', 'podcast_updates', 'read_feed', 'read_youtube', 'record_suggestion', 'remove_tracks', 'rename_track', 'reorder_tracks', 'restore_card', 'save_child_profile', 'search_icons',
         'set_cover', 'set_track_icons', 'sign_in', 'sign_out', 'unfollow_podcast', 'update_card_details',
       ].sort(),
     );

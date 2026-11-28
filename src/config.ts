@@ -15,6 +15,10 @@ export interface Config {
   /** Testing escape hatch: permit downloads from private/loopback addresses. */
   allowPrivateNetwork: boolean;
   scopes: string[];
+  /** YouTube audio through yt-dlp. Local mode only, so it follows allowLocalFiles unless set. */
+  allowYoutube: boolean;
+  /** Where yt-dlp is, when it is not on PATH or in the usual install places. */
+  ytDlpPath: string | undefined;
   /** Opt-in: controlling players needs extra Yoto permissions, and apps using them cannot be verified by Yoto. */
   playerControl: boolean;
 }
@@ -38,13 +42,16 @@ function defaultDataDir(env: NodeJS.ProcessEnv): string {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const playerControl = flag(env.YOTO_PLAYER_CONTROL, false);
+  const allowLocalFiles = flag(env.YOTO_ALLOW_LOCAL_FILES, true);
   return {
     clientId: env.YOTO_CLIENT_ID?.trim() || undefined,
     redirectUri: env.YOTO_REDIRECT_URI?.trim() || 'http://127.0.0.1:8787/callback',
     authBaseUrl: env.YOTO_AUTH_URL?.trim() || 'https://login.yotoplay.com',
     apiBaseUrl: env.YOTO_API_URL?.trim() || 'https://api.yotoplay.com',
     dataDir: env.YOTO_DATA_DIR?.trim() || defaultDataDir(env),
-    allowLocalFiles: flag(env.YOTO_ALLOW_LOCAL_FILES, true),
+    allowLocalFiles,
+    allowYoutube: flag(env.YOTO_ALLOW_YOUTUBE, allowLocalFiles),
+    ytDlpPath: env.YOTO_YTDLP_PATH?.trim() || undefined,
     allowPrivateNetwork: flag(env.YOTO_ALLOW_PRIVATE_NETWORK, false),
     scopes: env.YOTO_SCOPES?.trim() ? env.YOTO_SCOPES.trim().split(/\s+/) : [...DEFAULT_SCOPES, ...(playerControl ? PLAYER_SCOPES : [])],
     playerControl,

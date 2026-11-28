@@ -19,6 +19,31 @@ You need, for each track: a source (`url`, `path` or `stream_url`) and a title.
   audio.
 - **Live or changing audio** (a radio stream, a "today's weather" link): use `stream_url`.
   Explain that it plays only with wifi and never offline.
+- **A YouTube video or playlist** (only when `read_youtube` exists, i.e. the server runs on
+  the family's own computer): see "YouTube" below.
+
+### YouTube
+
+Only for audio the family has the right to use: their own videos (a grandparent reading a
+story, the child's recital), Creative Commons videos, or a creator who allows it. Music
+videos and TV shows usually are not; say so kindly and suggest the artist's or show's own
+podcast or a bought download instead.
+
+1. `read_youtube` with the link. A video comes back with its length and, when YouTube shows
+   one, its licence ("Creative Commons Attribution… (reuse allowed)"). A playlist comes back
+   as a numbered list with a `plan`, like a podcast.
+2. Show the plan as usual, and say in it that the audio comes from YouTube. Credit the
+   creator in the card description when the licence asks for attribution.
+3. Pass each video's link as the track `url`. Adding YouTube audio asks the parent to confirm
+   the family may use it: in apps with forms they answer themselves; otherwise ask in plain
+   words, and only after a clear yes call again with `confirm: true`.
+4. Titles default to the video title; shorten clickbait ("BEST bedtime story EVER!!") to
+   something a child would recognise.
+
+Videos over 60 minutes, live streams and age-restricted videos are refused. If yt-dlp is
+missing, the error says how to install it; pass that on. YouTube sometimes blocks downloads
+for a while ("prove it is not a bot"): wait and retry later, never look for a way around it.
+The thumbnail in `read_youtube` can be passed to `design_cover` as artwork.
 
 ## 2. Check it fits, then show the plan
 

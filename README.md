@@ -49,6 +49,12 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Cover designs to choose from.** `design_cover` builds three different layouts around the
   show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
   included) and emoji from the content, and returns them as one numbered preview.
+- **YouTube audio, locally and carefully.** `read_youtube` lists a video or playlist (with the
+  video's licence when YouTube shows one) and plans the cards; YouTube links then work as track
+  sources. Only for audio the family has the right to use: the parent confirms it before anything
+  downloads. Links are reduced to a video ID before reaching yt-dlp, which runs without a shell,
+  the user's yt-dlp config or browser cookies. Live streams, age-restricted videos and anything
+  over Yoto's track limits are refused.
 - **Podcasts in one step.** `read_feed` takes a feed, an Apple Podcasts link or a show's website and
   returns clean episodes plus a plan of how many cards they need within Yoto's limits.
 - **Readable errors.** Every failure comes back with a stable code and a "What to do" line.
@@ -62,15 +68,16 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Tracks | `add_tracks`, `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` |
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
 | Podcasts | `read_feed`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
+| YouTube (local) | `read_youtube` |
 | Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Print | `make_labels` |
 | Children | `save_child_profile`, `list_child_profiles`, `delete_child_profile`, `discover_content`, `record_suggestion` |
 | Players (opt-in) | `list_players`, `player_status`, `control_player`, `player_settings`, `change_player_settings` |
 | Undo | `list_backups`, `restore_card` |
 
-Track sources: `url` (a podcast enclosure or direct audio link), `path` (an absolute path on
-the computer running the server; local mode only) or `stream_url` (audio the player streams
-on every play).
+Track sources: `url` (a podcast enclosure, a direct audio link, or a YouTube video link in
+local mode), `path` (an absolute path on the computer running the server; local mode only) or
+`stream_url` (audio the player streams on every play).
 
 ## Setup
 
@@ -129,6 +136,22 @@ checked live (2026-11-28) on an account with no players. Two things only a real 
 confirm: the address format sent to play a card (`https://yoto.io/<cardId>`) and the exact
 shape of the player's replies.
 
+### YouTube audio (local only)
+
+Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [Deno](https://deno.com) (yt-dlp uses
+Deno to read YouTube):
+
+```bash
+brew install yt-dlp deno
+```
+
+On Windows: `winget install yt-dlp.yt-dlp DenoLand.Deno`. The server looks in the usual
+install places, since desktop apps start it with a short PATH; set `YOTO_YTDLP_PATH` if
+yt-dlp is elsewhere. Keep yt-dlp up to date (`brew upgrade yt-dlp`): YouTube changes often.
+
+YouTube's terms allow downloading only where YouTube or the rights holder permits it. Use this
+for the family's own videos, Creative Commons videos, or with the creator's permission.
+
 ### Automatic podcast updates (optional)
 
 Cards that follow a podcast with `auto_add: true` are updated by the `sync` command. Run it
@@ -150,6 +173,8 @@ says what was added, what failed, and whether a card is full.
 | `YOTO_DATA_DIR` | `~/.yoto-cards-mcp` | Tokens (file mode 600), backups, job records, temporary downloads |
 | `YOTO_ALLOW_LOCAL_FILES` | `true` | `false` accepts URLs only |
 | `YOTO_SCOPES` | `openid profile offline_access user:content:view user:content:manage user:icons:manage` | Requested Yoto scopes (Yoto only honours scopes requested explicitly) |
+| `YOTO_ALLOW_YOUTUBE` | same as `YOTO_ALLOW_LOCAL_FILES` | `false` hides `read_youtube` and refuses YouTube links |
+| `YOTO_YTDLP_PATH` | (searched) | Full path to yt-dlp, if it is not found automatically |
 | `YOTO_PLAYER_CONTROL` | `false` | `true` adds the player tools and their permissions (see above) |
 | `YOTO_LOG_LEVEL` | `info` | Logs go to stderr only, with secrets redacted |
 
@@ -202,6 +227,9 @@ Every tool was run against a real account. Behaviour the docs don't spell out, c
 - `read_feed` handles real feeds (440-episode show, Apple Podcasts link lookup), and episode links
   from podcast analytics services chain about six redirects before the audio, so up to 10 are followed,
   each re-checked by the network guard.
+- YouTube audio (2026-11-28, yt-dlp 2026.11.23): a Creative Commons video's stereo M4A (itag 140)
+  downloads in seconds, uploads and transcodes like any file. yt-dlp older than about 90 days gets
+  HTTP 403 from YouTube, which the server reports as "update yt-dlp".
 
 ## License
 

@@ -55,6 +55,7 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 |---|---|---|
 | Make a card from a podcast | `read_feed` → plan → `create_card` with the episodes' audio links → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Make a new card from files or links | Plan → `create_card` with tracks → `get_job` | [making-a-card.md](references/making-a-card.md) |
+| Use a YouTube video or playlist (local only, audio the family may use) | `read_youtube` → plan → `create_card`/`add_tracks` (parent confirms rights) | [making-a-card.md](references/making-a-card.md) |
 | Find good audio for a child | Profile (`save_child_profile`) → `discover_content` → judge → propose → `record_suggestion` | [finding-audio.md](references/finding-audio.md) |
 | Add more episodes or songs to a card | `get_card` → plan → `add_tracks` → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Keep a podcast card up to date | `follow_podcast` → later `podcast_updates` / `add_new_episodes` | [making-a-card.md](references/making-a-card.md) |
@@ -72,6 +73,8 @@ Use audio the family owns (their own recordings, bought files, CDs they ripped) 
 published to be downloaded: podcast feeds, the creator's own downloads, public-domain and
 openly licensed archives. These are ordinary and need no discussion. Pass the link as
 `url`, a file on this computer as `path` (absolute), or a live source as `stream_url`.
+YouTube is different: only the family's own videos, Creative Commons, or with the creator's
+permission, and the parent confirms this when the tracks are added.
 
 The server checks every download is really audio and refuses web pages, programs and
 links into private networks. If it refuses something, say why in one sentence and

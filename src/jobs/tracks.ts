@@ -37,7 +37,7 @@ async function prepareOne(req: TrackRequest, deps: TrackDeps, ctx: JobContext, i
     return { title: req.title, trackUrl: url, type: 'stream', format: req.stream.format ?? guessStreamFormat(url), ...(req.icon ? { icon: req.icon } : {}) };
   }
   ctx.setItem(index, { status: 'downloading' });
-  const audio = await prepareAudio(req.source, deps.sourceOptions);
+  const audio = await prepareAudio(req.source, deps.sourceOptions, ctx.signal);
   try {
     const title = req.title?.trim() || audio.suggestedTitle;
     ctx.setItem(index, { title });
