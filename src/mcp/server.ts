@@ -21,7 +21,7 @@ import { registerScreenTools } from './tools/screens.js';
 import { registerTrackTools } from './tools/tracks.js';
 import { registerYoutubeTools } from './tools/youtube.js';
 
-export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.4.0' } as const;
+export const SERVER_INFO = { name: 'yoto-cards', title: 'Yoto Cards (independent)', version: '0.4.1' } as const;
 
 /**
  * The essentials every agent reads, including ones that never load skills.
