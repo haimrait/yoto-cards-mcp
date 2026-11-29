@@ -155,7 +155,11 @@ Set up "Yoto Cards" for me. It's an MCP server for making Yoto cards
    I'll do that part myself and give you the Client ID.
 3. Then run this with my Client ID:
    claude mcp add -s user yoto-cards -e YOTO_CLIENT_ID=<my id> -- npx -y yoto-cards-mcp
-4. Check it with: claude mcp get yoto-cards
+4. Ask whether I want audio from YouTube too. Only if I say yes, install
+   yt-dlp (Mac: brew install yt-dlp; Windows:
+   winget install yt-dlp.yt-dlp DenoLand.Deno), and remind me it is only
+   for audio I have the right to use.
+5. Check the server with: claude mcp get yoto-cards
    Then tell me to start a new session and say "Connect my Yoto account".
 More details: https://github.com/haimrait/yoto-cards-mcp#setup
 ```
