@@ -95,8 +95,9 @@ local mode), `path` (an absolute path on the computer running the server; local 
 ## Setup
 
 Both routes need your own free **Yoto client ID** (a public ID, not a secret): create a public
-client at <https://dashboard.yoto.dev> and register the callback URL
-`http://127.0.0.1:8787/callback`.
+client at <https://dashboard.yoto.dev>, register the callback URL
+`http://127.0.0.1:8787/callback`, and tick the permissions `user:content:view`,
+`user:content:manage`, `user:icons:manage` and `offline_access`.
 
 ### Claude Desktop: one file
 
@@ -137,6 +138,27 @@ Requires Node 22 or newer. Nothing to download or build.
 
 Restart the app, then ask the agent to connect your Yoto account. To sign in from a terminal
 instead: `YOTO_CLIENT_ID=your_client_id npx -y yoto-cards-mcp login`.
+
+### Claude Code: let it do the setup
+
+Instead of the steps above, paste this into Claude Code. Creating the Yoto app stays your part,
+because it needs your Yoto login.
+
+```text
+Set up "Yoto Cards" for me. It's an MCP server for making Yoto cards
+(an independent project, not made by Yoto).
+1. Check that Node.js 22 or newer is installed. If not, help me install it.
+2. Guide me through creating a "public client" app at
+   https://dashboard.yoto.dev with callback URL
+   http://127.0.0.1:8787/callback and permissions user:content:view,
+   user:content:manage, user:icons:manage, offline_access.
+   I'll do that part myself and give you the Client ID.
+3. Then run this with my Client ID:
+   claude mcp add -s user yoto-cards -e YOTO_CLIENT_ID=<my id> -- npx -y yoto-cards-mcp
+4. Check it with: claude mcp get yoto-cards
+   Then tell me to start a new session and say "Connect my Yoto account".
+More details: https://github.com/haimrait/yoto-cards-mcp#setup
+```
 
 ### From source
 
