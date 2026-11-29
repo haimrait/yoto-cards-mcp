@@ -22,7 +22,7 @@ The server reads it from the `YOTO_CLIENT_ID` environment variable. Where it goe
 on the app:
 
 - **Claude Code (terminal):**
-  `claude mcp add yoto-cards -e YOTO_CLIENT_ID=<id> -- npx -y yoto-cards-mcp`
+  `claude mcp add -s user yoto-cards -e YOTO_CLIENT_ID=<id> -- npx -y yoto-cards-mcp`
 - **Claude Desktop and other desktop agents:** add to the MCP servers config:
   ```json
   {

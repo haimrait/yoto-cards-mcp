@@ -119,8 +119,9 @@ Requires Node 22 or newer. Nothing to download or build.
 
 - Claude Code:
   ```bash
-  claude mcp add yoto-cards -e YOTO_CLIENT_ID=your_client_id -- npx -y yoto-cards-mcp
+  claude mcp add -s user yoto-cards -e YOTO_CLIENT_ID=your_client_id -- npx -y yoto-cards-mcp
   ```
+  `-s user` makes it available in every folder; without it, only in the folder where you run this.
 - Cursor, or another agent's MCP config:
   ```json
   {
@@ -157,7 +158,7 @@ Requires Node 22 or newer.
 2. **Connect your agent.**
    - Claude Code:
      ```bash
-     claude mcp add yoto-cards -e YOTO_CLIENT_ID=your_client_id -- node "/absolute/path/to/dist/bin/cli.js"
+     claude mcp add -s user yoto-cards -e YOTO_CLIENT_ID=your_client_id -- node "/absolute/path/to/dist/bin/cli.js"
      ```
    - Claude Desktop or another desktop agent's MCP config:
      ```json
