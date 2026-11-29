@@ -12,9 +12,6 @@ import {
   CardListItemSchema,
   type CardListItem,
   CardSchema,
-  type Device,
-  type DeviceConfig,
-  DeviceSchema,
   type DisplayIcon,
   DisplayIconSchema,
   type NewCard,
@@ -211,26 +208,6 @@ export class YotoClient {
       await sleep(delay, signal);
       delay = Math.min(delay * 1.5, 10_000);
     }
-  }
-
-  // ---------- players ----------
-
-  async listDevices(): Promise<Device[]> {
-    const data = await this.request('/device-v2/devices/mine', z.looseObject({ devices: z.array(DeviceSchema).default([]) }));
-    return data.devices;
-  }
-
-  async getDeviceConfig(deviceId: string): Promise<DeviceConfig> {
-    const data = await this.request(
-      `/device-v2/${encodeURIComponent(deviceId)}/config`,
-      z.looseObject({ device: z.looseObject({ config: z.looseObject({}).default({}), name: z.string().optional() }) }),
-    );
-    return data.device.config as DeviceConfig;
-  }
-
-  /** Writes the whole settings object back (Yoto replaces it), so callers pass the latest settings with their change. */
-  async updateDeviceConfig(deviceId: string, config: DeviceConfig): Promise<void> {
-    await this.requestRaw(`/device-v2/${encodeURIComponent(deviceId)}/config`, { method: 'PUT', json: { deviceId, config }, retry: true });
   }
 
   // ---------- icons & covers ----------

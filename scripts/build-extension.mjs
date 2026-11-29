@@ -56,7 +56,7 @@ const { loadConfig } = await import(pathToFileURL(join(root, 'dist/config.js')))
 const { createApp } = await import(pathToFileURL(join(root, 'dist/app.js')));
 const { buildServer, SERVER_INFO } = await import(pathToFileURL(join(root, 'dist/mcp/server.js')));
 const { MemoryStore } = await import(pathToFileURL(join(root, 'dist/storage/store.js')));
-const app = createApp(loadConfig({ YOTO_PLAYER_CONTROL: 'true' }), { store: new MemoryStore() });
+const app = createApp(loadConfig({}), { store: new MemoryStore() });
 const client = new Client({ name: 'build', version: '1' });
 const [a, b] = InMemoryTransport.createLinkedPair();
 await buildServer(app).connect(b);
@@ -95,7 +95,6 @@ const manifest = {
       env: {
         YOTO_CLIENT_ID: '${user_config.client_id}',
         YOTO_ALLOW_YOUTUBE: '${user_config.youtube}',
-        YOTO_PLAYER_CONTROL: '${user_config.player_control}',
       },
     },
   },
@@ -115,12 +114,6 @@ const manifest = {
       title: 'YouTube audio',
       description: 'Use YouTube videos the family has the right to use (needs yt-dlp installed, plus Deno or Node 22+).',
       default: true,
-    },
-    player_control: {
-      type: 'boolean',
-      title: 'Player control',
-      description: 'Play, pause, volume, night light and alarms on your Yoto players. Needs three extra Yoto permissions; Yoto does not verify apps that use them.',
-      default: false,
     },
   },
 };

@@ -6,6 +6,7 @@ import { Resvg } from '@resvg/resvg-js';
 
 import { notoFilename, type SvgSource } from '../icons/emoji.js';
 import { UserFacingError } from '../util/errors.js';
+import type { Drawing } from './drawing.js';
 
 /** Portrait Make Your Own cover, as Yoto's "default" cover type expects. */
 export const COVER_WIDTH = 638;
@@ -30,7 +31,7 @@ export interface CoverInput {
 
 type Rgb = [number, number, number];
 
-const FONT_FAMILY = 'Varela Round';
+export const FONT_FAMILY = 'Varela Round';
 
 function fontFile(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -41,7 +42,7 @@ function fontFile(): string {
   throw new UserFacingError('font_missing', 'The cover font is missing from this installation (assets/fonts).');
 }
 
-const escapeXml = (s: string) => s.replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]!);
+export const escapeXml = (s: string) => s.replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]!);
 const hex = ([r, g, b]: Rgb) => `#${[r, g, b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
 const parseHex = (value: string): Rgb | undefined => {
   const m = /^#?([0-9a-f]{6})$/i.exec(value.trim());
@@ -55,7 +56,8 @@ const saturation = ([r, g, b]: Rgb) => (Math.max(r, g, b) - Math.min(r, g, b)) /
 const WHITE: Rgb = [255, 255, 255];
 const INK: Rgb = [38, 34, 46];
 
-function render(svg: string, width: number): Uint8Array {
+/** Draws an SVG with the bundled font only. */
+export function render(svg: string, width: number): Uint8Array {
   return new Resvg(svg, {
     fitTo: { mode: 'width', value: width },
     font: { fontFiles: [fontFile()], loadSystemFonts: false, defaultFontFamily: FONT_FAMILY },
@@ -98,7 +100,7 @@ export function artworkPalette(artwork: CoverInput['artwork']): { accent: Rgb; t
 
 const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
 const LTR = /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/;
-function isRtl(text: string): boolean {
+export function isRtl(text: string): boolean {
   for (const ch of text) {
     if (RTL.test(ch)) return true;
     if (LTR.test(ch)) return false;
@@ -106,12 +108,18 @@ function isRtl(text: string): boolean {
   return false;
 }
 
+/**
+ * Right-to-left text between right-to-left marks. The renderer lays a line out
+ * left to right first, which would put a closing "?" or "…" on the wrong side.
+ */
+export const directed = (line: string) => (isRtl(line) ? `\u200F${line}\u200F` : line);
+
 /** The font has one weight; titles are made chunky with a same-colour stroke of this share of the size. */
 const BOLDEN = 0.05;
 const widths = new Map<string, number>();
 
 /** Width of a line in font-size units, measured with the real font. */
-function emWidth(line: string): number {
+export function emWidth(line: string): number {
   let width = widths.get(line);
   if (width === undefined) {
     const direction = isRtl(line) ? ' direction="rtl"' : '';
@@ -161,7 +169,7 @@ function textBlock(text: string, opts: { x: number; y: number; width: number; ma
   const lineHeight = Math.round(size * 1.1);
   const tspan = (line: string, i: number, attributes: string) => {
     const dir = isRtl(line) ? ' direction="rtl" unicode-bidi="embed"' : '';
-    return `<text x="${opts.x}" y="${opts.y + Math.round(size * 0.88) + i * lineHeight}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${size}" ${attributes}${dir}>${escapeXml(line)}</text>`;
+    return `<text x="${opts.x}" y="${opts.y + Math.round(size * 0.88) + i * lineHeight}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="${size}" ${attributes}${dir}>${escapeXml(directed(line))}</text>`;
   };
   const stroke = (colour: string, share: number) => `fill="${colour}" stroke="${colour}" stroke-width="${(size * share).toFixed(1)}" stroke-linejoin="round"`;
   const layers = [
@@ -439,6 +447,35 @@ function archWindow(input: CoverInput, p: Palette, { hero, art, decorations }: P
   return wrap(`${dots}${window}${main}${extras}${title.svg}${label}`, p);
 }
 
+/** A picture the agent drew for this card, with the title kept readable over it. */
+export interface CoverDrawing {
+  drawing: Drawing;
+  /** A few words on the idea, shown under the option. */
+  idea: string;
+  titleAt?: 'top' | 'bottom';
+}
+
+function drawnCover(input: CoverInput, p: Palette, { drawing, titleAt = 'top' }: CoverDrawing, art: string | undefined): string {
+  const cx = COVER_WIDTH / 2;
+  const width = COVER_WIDTH - 80;
+  const heading = fitText(input.title, width, 100, titleLines(input.title));
+  const titleHeight = heading.lines.length * Math.round(heading.size * 1.1);
+  const atTop = titleAt === 'top';
+  const titleY = atTop ? 50 : COVER_HEIGHT - 50 - titleHeight;
+  const title = textBlock(input.title, { x: cx, y: titleY, width, maxSize: 100, maxLines: titleLines(input.title), fill: '#ffffff', outline: '#1d1830' });
+  const shade = (id: string, from: number, to: number) =>
+    `<linearGradient id="${id}" x1="0" y1="${from}" x2="0" y2="${to}"><stop offset="0" stop-color="#000000" stop-opacity="0.45"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></linearGradient>`;
+  const shadeHeight = titleHeight + 130;
+  const scrim =
+    `<defs>${atTop ? shade('scrim', 0, 1) : shade('scrim', 1, 0)}</defs>` +
+    `<rect x="0" y="${atTop ? 0 : COVER_HEIGHT - shadeHeight}" width="${COVER_WIDTH}" height="${shadeHeight}" fill="url(#scrim)"/>`;
+  const label = input.subtitle ? labelled(input.subtitle, cx, atTop ? COVER_HEIGHT - 44 - labelHeight(input.subtitle) : 40, p).svg : '';
+  const picture = `<svg x="0" y="0" width="${COVER_WIDTH}" height="${COVER_HEIGHT}" viewBox="${drawing.viewBox}" preserveAspectRatio="xMidYMid slice">${drawing.body}</svg>`;
+  // The show's own artwork, when given, sits on the drawn scene and is never redrawn.
+  const badge = art ? framed(art, cx - 170, atTop ? titleY + titleHeight + 60 : titleY - 400, 340, -3, 'drawn-art-frame') : '';
+  return wrap(`${picture}${scrim}${badge}${title.svg}${label}`, p);
+}
+
 /**
  * Builds one cover option. Text and pictures stay at least about 24 px inside
  * the edge, because a printed sticker loses a little at the rounded corners.
@@ -461,16 +498,32 @@ async function coverSvg(style: CoverStyle, input: CoverInput, emojiSource: SvgSo
 }
 
 export interface RenderedCover {
-  style: CoverStyle;
+  style: CoverStyle | 'drawing';
   png: Uint8Array;
+  idea?: string;
 }
 
-export async function renderCovers(input: CoverInput, styles: readonly CoverStyle[], emojiSource: SvgSource): Promise<RenderedCover[]> {
+/** Drawn options first, then the built-in layouts. */
+export async function renderCovers(input: CoverInput, styles: readonly CoverStyle[], emojiSource: SvgSource, drawings: readonly CoverDrawing[] = []): Promise<RenderedCover[]> {
   if (!input.title.trim()) throw new UserFacingError('bad_cover', 'A cover needs a title.');
   const out: RenderedCover[] = [];
+  if (drawings.length) {
+    const [palette] = palettesFor(input, undefined);
+    const art = input.artwork ? dataUri(input.artwork.bytes, input.artwork.mimeType) : undefined;
+    for (const one of drawings) {
+      try {
+        out.push({ style: 'drawing', idea: one.idea, png: render(drawnCover(input, palette, one, art), COVER_WIDTH) });
+      } catch (error) {
+        throw new UserFacingError('bad_drawing', `The drawing "${one.idea}" could not be drawn: ${(error as Error).message}`);
+      }
+    }
+  }
   for (const style of styles) out.push({ style, png: render(await coverSvg(style, input, emojiSource), COVER_WIDTH) });
   return out;
 }
+
+const MAX_PREVIEW_BYTES = 650_000;
+const shortened = (text: string, max: number) => ([...text].length > max ? `${[...text].slice(0, max - 1).join('')}…` : text);
 
 /** The options side by side, numbered, small enough to send back in a chat. */
 export function coverPreview(covers: RenderedCover[]): Uint8Array {
@@ -483,12 +536,15 @@ export function coverPreview(covers: RenderedCover[]): Uint8Array {
       return (
         `<clipPath id="p${i}"><rect x="${x}" y="${gap}" width="${w}" height="${h}" rx="18"/></clipPath>` +
         `<image x="${x}" y="${gap}" width="${w}" height="${h}" clip-path="url(#p${i})" xlink:href="${dataUri(c.png, 'image/png')}"/>` +
-        `<text x="${x + w / 2}" y="${gap + h + 40}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="30" fill="#26222e">${i + 1} · ${c.style}</text>`
+        `<text x="${x + w / 2}" y="${gap + h + 40}" text-anchor="middle" font-family="${FONT_FAMILY}" font-size="30" fill="#26222e">${i + 1} · ${escapeXml(shortened(c.idea ?? c.style, 18))}</text>`
       );
     })
     .join('');
-  return render(
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#f4f3f7"/>${items}</svg>`,
-    width,
-  );
+  const sheet = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#f4f3f7"/>${items}</svg>`;
+  let png = render(sheet, width);
+  for (const scale of [0.75, 0.55]) {
+    if (png.length <= MAX_PREVIEW_BYTES) break;
+    png = render(sheet, Math.round(width * scale));
+  }
+  return png;
 }

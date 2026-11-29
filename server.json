@@ -7,12 +7,12 @@
     "url": "https://github.com/haimrait/yoto-cards-mcp",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "yoto-cards-mcp",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       },
@@ -28,8 +28,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/haimrait/yoto-cards-mcp/releases/download/v0.3.0/yoto-cards-mcp-0.3.0.mcpb",
-      "fileSha256": "265327f7e4ce17e6d3883bf03ca848b35f4695d40a24cec7eed673867cfa2488",
+      "identifier": "https://github.com/haimrait/yoto-cards-mcp/releases/download/v0.4.0/yoto-cards-mcp-0.4.0.mcpb",
+      "fileSha256": "c6c3baccfb8efe6dabe6f63f1e57b5d14d7eac3c9ee4fb2b38de48948f72a977",
       "transport": {
         "type": "stdio"
       }

@@ -76,11 +76,10 @@ In some apps (such as Claude Desktop) tools show a screen in the chat:
 | Add more episodes or songs to a card | `get_card` → plan → `add_tracks` → `get_job` | [making-a-card.md](references/making-a-card.md) |
 | Keep a podcast card up to date | `follow_podcast` → later `podcast_updates` / `add_new_episodes` | [making-a-card.md](references/making-a-card.md) |
 | Give tracks icons | `search_icons`, else `make_icon` → `set_track_icons` | [icons-and-covers.md](references/icons-and-covers.md) |
-| Give a card a cover | `design_cover` → parent picks a number → `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
+| Give a card a cover | Ask what they want → draw it with `design_cover` → parent picks → `set_cover` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Print stickers for the physical cards | `make_labels` | [icons-and-covers.md](references/icons-and-covers.md) |
 | Fix titles, order, or remove tracks | `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` | [editing-and-undo.md](references/editing-and-undo.md) |
 | Undo a change or bring back a card | `list_backups` → `restore_card` | [editing-and-undo.md](references/editing-and-undo.md) |
-| Play, pause, volume, night light, sleep timer, alarms (only if player control is on) | `list_players`, `control_player`, `change_player_settings` | [players.md](references/players.md) |
 | Something failed | Read the tool's "What to do" line first | [troubleshooting.md](references/troubleshooting.md) |
 
 ## Where audio may come from

@@ -11,8 +11,6 @@ import { Grants } from './mcp/plans.js';
 import type { UploadPlan } from './mcp/uploads.js';
 import type { SourceOptions } from './media/source.js';
 import { type YtDlpRunner, ytDlpRunner } from './media/youtube.js';
-import { mqttLink, type PlayerLink } from './players/link.js';
-import { PlayerService } from './players/players.js';
 import { Profiles } from './profiles/profiles.js';
 import { FileStore, type Store } from './storage/store.js';
 import { openInBrowser } from './util/browser.js';
@@ -35,7 +33,6 @@ export interface App {
   emojiSource: SvgSource;
   profiles: Profiles;
   podcastSearch: PodcastSearch;
-  players: PlayerService;
   /** Opens a page in the browser of the computer this server runs on. */
   openBrowser: (url: string) => Promise<boolean>;
   /** Uploads waiting for the parent's tap on screen. */
@@ -44,7 +41,7 @@ export interface App {
   episodeLists: Grants<Record<number, { url: string; title: string }>>;
 }
 
-export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch; playerLink?: PlayerLink; ytDlp?: YtDlpRunner; openBrowser?: App['openBrowser'] } = {}): App {
+export function createApp(config: Config, overrides: { store?: Store; fetch?: FetchFn; emojiSource?: SvgSource; podcastSearch?: PodcastSearch; ytDlp?: YtDlpRunner; openBrowser?: App['openBrowser'] } = {}): App {
   const store = overrides.store ?? new FileStore(config.dataDir);
   const fetchFn = overrides.fetch ?? fetch;
   const tokens = new TokenManager(config, store, fetchFn);
@@ -71,6 +68,5 @@ export function createApp(config: Config, overrides: { store?: Store; fetch?: Fe
     openBrowser: overrides.openBrowser ?? openInBrowser,
     plans: new Grants(store, 'uploads'),
     episodeLists: new Grants(store, 'episodes'),
-    players: new PlayerService(client, overrides.playerLink ?? mqttLink(() => tokens.getAccessToken()), store),
   };
 }

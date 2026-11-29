@@ -19,8 +19,6 @@ export interface Config {
   allowYoutube: boolean;
   /** Where yt-dlp is, when it is not on PATH or in the usual install places. */
   ytDlpPath: string | undefined;
-  /** Opt-in: controlling players needs extra Yoto permissions, and apps using them cannot be verified by Yoto. */
-  playerControl: boolean;
 }
 
 /**
@@ -28,7 +26,6 @@ export interface Config {
  * does not imply `view` in the token, even though the dashboard says it does.
  */
 const DEFAULT_SCOPES = ['openid', 'profile', 'offline_access', 'user:content:view', 'user:content:manage', 'user:icons:manage'];
-export const PLAYER_SCOPES = ['family:devices:view', 'family:devices:control', 'family:devices:manage'];
 
 function flag(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined || value === '') return fallback;
@@ -41,7 +38,6 @@ function defaultDataDir(env: NodeJS.ProcessEnv): string {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const playerControl = flag(env.YOTO_PLAYER_CONTROL, false);
   const allowLocalFiles = flag(env.YOTO_ALLOW_LOCAL_FILES, true);
   return {
     clientId: env.YOTO_CLIENT_ID?.trim() || undefined,
@@ -53,7 +49,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     allowYoutube: flag(env.YOTO_ALLOW_YOUTUBE, allowLocalFiles),
     ytDlpPath: env.YOTO_YTDLP_PATH?.trim() || undefined,
     allowPrivateNetwork: flag(env.YOTO_ALLOW_PRIVATE_NETWORK, false),
-    scopes: env.YOTO_SCOPES?.trim() ? env.YOTO_SCOPES.trim().split(/\s+/) : [...DEFAULT_SCOPES, ...(playerControl ? PLAYER_SCOPES : [])],
-    playerControl,
+    scopes: env.YOTO_SCOPES?.trim() ? env.YOTO_SCOPES.trim().split(/\s+/) : [...DEFAULT_SCOPES],
   };
 }

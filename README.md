@@ -46,8 +46,9 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   the podcast search gets only search words and a country code. `discover_content` searches in
   the child's languages, checks every show's real feed (language, length, still publishing,
   downloadable, not explicit) and never suggests a show twice.
-- **Stickers for the physical cards.** `make_labels` prints covers on an A4 PDF at real card size
-  (rounded corners, cut lines, 9 per page), with a preview of the page.
+- **Stickers for the physical cards.** `make_labels` makes a PDF at real card size with rounded
+  corners and cut lines: 11 on an A4 sheet (10 on US Letter), a track list for the back of a card,
+  printing on what is left of a half-used sticker sheet, and a 5 cm line to check the scale.
 - **Podcast cards that keep up.** A card can follow its podcast: new episodes are found by date
   and added once each, oldest first, as far as the card's limits allow; old gaps are never
   refilled, and a full card is reported instead of squeezed. Optionally fully automatic.
@@ -56,10 +57,11 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
   its progress, tick podcast episodes with meters for the card limits, reorder, rename and remove
   tracks, bring back an earlier version, tap a track icon or a cover, and connect your Yoto
   account without the link passing through the chat. Other apps get the same tools as text.
-- **Cover designs to choose from.** `design_cover` builds four different layouts around the
-  show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
-  included) and emoji from the content, and returns them as one numbered preview. In apps that
-  support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), the covers also
+- **Covers you describe.** Say what you want ("an octopus astronaut") and the AI draws it, as
+  several different ideas, in any app; `design_cover` adds the title in readable text (Hebrew and
+  other right-to-left text included) and four ready-made layouts around the show's own artwork are
+  there too. The drawing is never run as written: only shapes and colours are kept. In apps that
+  support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), the four options
   appear as a picker: tap one to put it on the card.
 - **YouTube audio, locally and carefully.** `read_youtube` lists a video or playlist (with the
   video's licence when YouTube shows one) and plans the cards; YouTube links then work as track
@@ -84,7 +86,6 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Art | `search_icons`, `make_icon`, `choose_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Print | `make_labels` |
 | Children | `save_child_profile`, `list_child_profiles`, `delete_child_profile`, `discover_content`, `record_suggestion` |
-| Players (opt-in) | `list_players`, `player_status`, `control_player`, `player_settings`, `change_player_settings` |
 | Undo | `list_backups`, `restore_card` |
 
 Track sources: `url` (a podcast enclosure, a direct audio link, or a YouTube video link in
@@ -105,7 +106,7 @@ No terminal, and no Node to install: Claude Desktop runs the extension with its 
    [latest release](https://github.com/haimrait/yoto-cards-mcp/releases/latest). (Or build it
    yourself with `npm install` and `npm run extension`; it is written to `extension/out/`.)
 2. Double-click it, or drag it into **Settings → Extensions**.
-3. Paste your client ID, choose whether to use YouTube and player control, and install.
+3. Paste your client ID, choose whether to use YouTube, and install.
 4. Ask Claude to connect your Yoto account.
 
 Claude Desktop warns that the extension gets access to your computer and that Anthropic has not
@@ -176,27 +177,6 @@ Requires Node 22 or newer.
    YOTO_CLIENT_ID=your_client_id node dist/bin/cli.js login
    ```
 
-### Player control (optional)
-
-Playing cards, pausing, volume, night light, sleep timer, alarms and volume limits on the
-family's players. Off by default because:
-
-- it needs three more Yoto permissions: `family:devices:view`, `family:devices:control` and
-  `family:devices:manage` (tick them on your app at dashboard.yoto.dev);
-- Yoto does not verify apps that use the control or manage permissions. That is fine for
-  personal use and sharing, but matters for a public listing.
-
-To switch it on, add `YOTO_PLAYER_CONTROL=true` to the server's environment, restart the app,
-and sign in again so the parent approves the new permissions. Every command and settings
-change is confirmed by the parent, a player's settings are backed up before each change,
-and live commands use Yoto's documented player connection (MQTT, signed in with the
-family's Yoto token).
-
-Not yet tried on a real player. Sign-in with the three permissions and the player list were
-checked live (2026-11-28) on an account with no players. Two things only a real player can
-confirm: the address format sent to play a card (`https://yoto.io/<cardId>`) and the exact
-shape of the player's replies.
-
 ### YouTube audio (local only)
 
 Needs [yt-dlp](https://github.com/yt-dlp/yt-dlp), plus a JavaScript program it uses to read
@@ -238,7 +218,6 @@ says what was added, what failed, and whether a card is full.
 | `YOTO_SCOPES` | `openid profile offline_access user:content:view user:content:manage user:icons:manage` | Requested Yoto scopes (Yoto only honours scopes requested explicitly) |
 | `YOTO_ALLOW_YOUTUBE` | same as `YOTO_ALLOW_LOCAL_FILES` | `false` hides `read_youtube` and refuses YouTube links |
 | `YOTO_YTDLP_PATH` | (searched) | Full path to yt-dlp, if it is not found automatically |
-| `YOTO_PLAYER_CONTROL` | `false` | `true` adds the player tools and their permissions (see above) |
 | `YOTO_LOG_LEVEL` | `info` | Logs go to stderr only, with secrets redacted |
 
 `node dist/bin/cli.js http --port 3939` serves the same tools over Streamable HTTP on
@@ -315,4 +294,3 @@ this project is independent and only describes compatibility.
 - Hosted mode on Vercel: OAuth for many families, a database store, an upload page
   so parents can send files from their phone straight to Yoto.
 - MCP Tasks for uploads once the SDK ships server support (jobs work in every client today).
-- Try player control on a real player.

@@ -11,9 +11,6 @@ const SCOPE_HELP: Record<string, string> = {
   'user:content:view': 'read Make Your Own cards',
   'user:content:manage': 'create and edit Make Your Own cards, upload audio, icons and covers',
   offline_access: 'stay signed in without logging in again every few hours',
-  'family:devices:view': 'see the family\'s players',
-  'family:devices:control': 'play, pause, set volume, night light and sleep timer on players',
-  'family:devices:manage': 'change player settings such as alarms and volume limits',
 };
 
 /** A ready-to-relay explanation when Yoto granted less than the tools need. */

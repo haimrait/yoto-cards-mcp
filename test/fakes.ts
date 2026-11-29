@@ -22,13 +22,6 @@ export class FakeYoto {
     { mediaId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', title: 'Rocket', publicTags: ['space'], url: 'https://icons/rocket.png' },
     { mediaId: 'ccccccccccccccccccccccccccccccccccccccccccc', title: 'Moon and stars', publicTags: ['night', 'sleep'], url: 'https://icons/moon.png' },
   ];
-  devices = [
-    { deviceId: 'dev0000000001', name: 'Bedroom', online: true, deviceType: 'v3' },
-    { deviceId: 'dev0000000002', name: 'Kitchen', online: false, deviceType: 'mini' },
-  ];
-  deviceConfigs = new Map<string, Json>([
-    ['dev0000000001', { alarms: ['0000011,0730,c0001,,,5,1'], ambientColour: '#ff0000', nightAmbientColour: '#330000', dayTime: '07:00', nightTime: '19:00', maxVolumeLimit: '16', nightMaxVolumeLimit: '8', clockFace: 'digital-sun', locale: 'en' }],
-  ]);
   refreshCalls = 0;
   failNextSave = 0;
   transcodePolls = 1;
@@ -106,16 +99,6 @@ export class FakeYoto {
       return json(200, {
         transcode: { transcodedSha256: `t${upload.sha256.slice(0, 40)}`, transcodedInfo: { duration: 120, fileSize: upload.bytes ?? 1000, channels: 2, format: 'mp3' } },
       });
-    }
-    if (path === '/device-v2/devices/mine') return json(200, { devices: this.devices });
-    const configMatch = /^\/device-v2\/(\w+)\/config$/.exec(path);
-    if (configMatch) {
-      const id = configMatch[1]!;
-      if (method === 'PUT') {
-        this.deviceConfigs.set(id, (body as Json).config);
-        return json(200, { status: 'ok' });
-      }
-      return json(200, { device: { deviceId: id, config: this.deviceConfigs.get(id) ?? {} } });
     }
     if (path === '/media/displayIcons/user/yoto') return json(200, { displayIcons: this.icons });
     if (path === '/media/displayIcons/user/me/upload' && method === 'POST') {

@@ -19,7 +19,6 @@ user account:
 - child profiles, if you make any
 - which podcasts your cards follow
 - icon and cover drafts, and downloaded emoji artwork
-- backups of player settings, if you use player control
 - temporary downloads, deleted after each upload
 
 Sticker sheets are saved as PDF files in your Downloads folder, or where you ask.

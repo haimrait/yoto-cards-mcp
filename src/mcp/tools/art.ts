@@ -5,6 +5,7 @@ import type { App } from '../../app.js';
 import { setTrackIcon } from '../../cards/edit.js';
 import { normalizeIconRef, searchIcons } from '../../cards/icons.js';
 import { COVER_STYLES, COVER_PREVIEW, coverPreview, renderCovers } from '../../covers/design.js';
+import { MAX_DRAWING_CHARS, readDrawing } from '../../covers/drawing.js';
 import { DRAFT_PREFIX } from '../../icons/drafts.js';
 import { emojiToIcon } from '../../icons/emoji.js';
 import { encodeGif } from '../../icons/gif.js';
@@ -233,12 +234,14 @@ export function registerArtTools(server: McpServer, app: App): void {
     {
       title: 'Design cover options',
       description:
-        'Design cover options for a card and SEE them before anything is uploaded. Builds up to four really different layouts ' +
-        '(poster, framed, playful, arch) around the show\'s own artwork (pass its image, e.g. the show image from read_feed), ' +
-        'in colours taken from that artwork, with the title in plain readable text (Hebrew and other right-to-left text work) ' +
-        'and a few emoji decorations drawn from the content. Without artwork, `hero_emoji` becomes the main picture. ' +
-        'Returns one preview image with the options numbered and a "cover:…" value per option for set_cover. ' +
-        'Show the preview to the parent and let them pick a number.',
+        'Design up to four cover options for a card and SEE them before anything is uploaded. Make them special with `drawings`: ' +
+        'pictures YOU draw as SVG from what the parent asked for, or from what happens in the content (characters, places, objects), each a ' +
+        'genuinely different idea and composition. Canvas viewBox="0 0 638 1011": fill all of it with a background, make the main character big, ' +
+        'use flat layered shapes and a few gradients, and leave the top third (or the bottom third with title_at "bottom") calm, because the ' +
+        'title is placed there for you; never draw letters. Remaining options are ready-made layouts (poster, framed, playful, arch) built ' +
+        'around the show\'s own artwork (pass its image, e.g. from read_feed) or a `hero_emoji`, with emoji decorations. ' +
+        'Titles are plain readable text, Hebrew and other right-to-left text included. Returns one numbered preview and a "cover:…" value per ' +
+        'option for set_cover. Look at the preview, redraw anything that came out badly, then let the parent pick a number.',
       input: z.object({
         title: z.string().min(1).max(80).describe('Usually the card title, in the content\'s own language.'),
         subtitle: z.string().max(80).optional().describe('Optional second line, e.g. "Season 1" or "Episodes 1-16". Keep it in one language.'),
@@ -246,14 +249,26 @@ export function registerArtTools(server: McpServer, app: App): void {
         artwork_path: z.string().optional().describe('Absolute path to a picture on this computer (local use only).'),
         hero_emoji: z.string().max(32).optional().describe('Main picture when there is no artwork, e.g. "🦖".'),
         decorations: z.array(z.string().max(32)).max(6).optional().describe('Up to 6 emoji for things that happen in the content, e.g. ["🐙", "🌊", "⭐"].'),
-        styles: z.array(z.enum(COVER_STYLES)).min(1).max(4).optional().describe('Which layouts to make (default: all four).'),
+        drawings: z
+          .array(
+            z.object({
+              svg: z.string().max(MAX_DRAWING_CHARS).describe('One <svg viewBox="0 0 638 1011"> of shapes, groups and gradients; no text, images or style.'),
+              idea: z.string().min(1).max(40).describe('A few words in the parent\'s language, shown under the option, e.g. "Octopus astronaut".'),
+              title_at: z.enum(['top', 'bottom']).optional().describe('Where the title goes (default top).'),
+            }),
+          )
+          .min(1)
+          .max(4)
+          .optional()
+          .describe('Pictures you drew for this card; up to four.'),
+        styles: z.array(z.enum(COVER_STYLES)).min(1).max(4).optional().describe('Which ready-made layouts to add (default: as many as are needed to show four options).'),
         accent_color: z.string().optional().describe('Override the main colour, e.g. "#7b1fa2".'),
         card_id: CardIdInput.optional().describe('The card the cover is for, if it exists. Lets apps with a cover picker set the chosen one in one tap.'),
       }),
       annotations: READ_ONLY,
       meta: viewMeta('cover-picker'),
     },
-    async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, styles, accent_color, card_id }, ctx) => {
+    async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, drawings, styles, accent_color, card_id }, ctx) => {
       const card = card_id ? await app.cards.get(card_id) : undefined;
       let artwork: { bytes: Uint8Array; mimeType: string } | undefined;
       if (artwork_url || artwork_path) {
@@ -269,19 +284,20 @@ export function registerArtTools(server: McpServer, app: App): void {
           ...(decorations ? { decorations } : {}),
           ...(accent_color ? { colors: { accent: accent_color } } : {}),
         },
-        styles ?? COVER_STYLES,
+        (styles ?? COVER_STYLES).slice(0, 4 - (drawings?.length ?? 0)),
         app.emojiSource,
+        (drawings ?? []).map(d => ({ drawing: readDrawing(d.svg), idea: d.idea, titleAt: d.title_at })),
       );
       const options = [];
       const picker = supportsApps(server, ctx);
       for (const [i, cover] of covers.entries()) {
         const draft = await app.coverDrafts.save(cover.png, cover.style, title);
-        options.push({ option: i + 1, style: cover.style, cover: `cover:${draft.draftId}` });
+        options.push({ option: i + 1, style: cover.style, ...(cover.idea ? { idea: cover.idea } : {}), cover: `cover:${draft.draftId}` });
       }
       const summary =
         `${options.length} cover option(s), numbered in the preview. Check that the title reads clearly and the picture is right, ` +
         'show the parent, and pass the chosen "cover:…" value to set_cover.' +
-        (artwork ? '' : ' (No artwork was given: covers use emoji; the show\'s own picture usually looks better.)');
+        (artwork || drawings ? '' : ' (No artwork or drawings were given: covers use emoji. Drawing the content yourself, or the show\'s own picture, looks better.)');
       const result = okWithImage(
         picker ? `${summary} The parent can also tap a cover in the picker shown with this result.` : summary,
         Buffer.from(coverPreview(covers)),

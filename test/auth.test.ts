@@ -23,6 +23,8 @@ describe('PKCE and authorize URL', () => {
     expect(url.origin + url.pathname).toBe('https://login.fake/authorize');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('scope')).toContain('offline_access');
+    // Only cards and icons: nothing that reaches the family's players.
+    expect(url.searchParams.get('scope')).not.toContain('family:');
     expect(url.searchParams.get('audience')).toBe('https://api.yotoplay.com');
     expect(url.searchParams.get('state')).toBe('st8');
   });

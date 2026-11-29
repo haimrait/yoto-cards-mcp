@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-import { type Config, PLAYER_SCOPES } from '../config.js';
+import { type Config } from '../config.js';
 import type { Store } from '../storage/store.js';
 import { NotSignedInError, UserFacingError } from '../util/errors.js';
 import { log } from '../util/log.js';
@@ -189,7 +189,7 @@ export class TokenManager {
       signedIn: true,
       expiresAt: tokens.expiresAt,
       ...(tokens.scope ? { scope: tokens.scope } : {}),
-      missingScopes: missingScopes(tokens, [...REQUIRED_SCOPES, ...(this.config.playerControl ? PLAYER_SCOPES : [])]),
+      missingScopes: missingScopes(tokens),
     };
   }
 

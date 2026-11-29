@@ -9,7 +9,7 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { encodePng } from '../src/icons/png.js';
-import { labelLayout, labelsPdf, renderLabel } from '../src/labels/labels.js';
+import { labelLayout, labelsPdf, renderLabel, trackListArt } from '../src/labels/labels.js';
 import { buildServer } from '../src/mcp/server.js';
 import { makeTestApp } from './fakes.js';
 
@@ -23,20 +23,49 @@ const art = { bytes: png(64, 101, [255, 200, 40]), mimeType: 'image/png', name: 
 const MM = 72 / 25.4;
 
 describe('label layout', () => {
-  it('fits 9 card-sized labels on A4 with room to cut between them', () => {
-    for (const size of ['sticker', 'exact'] as const) {
-      const l = labelLayout(size);
-      expect(l.perPage).toBe(9);
-      for (const s of l.slots) {
-        expect(s.x).toBeGreaterThanOrEqual(5);
-        expect(s.x + l.width).toBeLessThanOrEqual(205);
-        expect(s.y).toBeGreaterThanOrEqual(5);
-        expect(s.y + l.height).toBeLessThanOrEqual(285); // clear of the printing note
+  it('fits 11 card-sized labels on A4 and 10 on Letter, none overlapping or off the printable area', () => {
+    const expected = { a4: [11, 210, 297], letter: [10, 215.9, 279.4] } as const;
+    for (const paper of ['a4', 'letter'] as const) {
+      for (const size of ['sticker', 'exact'] as const) {
+        const l = labelLayout(size, paper);
+        const [count, width, height] = expected[paper];
+        if (size === 'sticker') expect(l.perPage).toBe(count);
+        else expect(l.perPage).toBeGreaterThanOrEqual(9);
+        for (const [i, s] of l.slots.entries()) {
+          expect(s.x).toBeGreaterThanOrEqual(4);
+          expect(s.y).toBeGreaterThanOrEqual(4);
+          expect(s.x + s.width).toBeLessThanOrEqual(width - 4);
+          expect(s.y + s.height).toBeLessThanOrEqual(height - 10); // clear of the printing note
+          expect([s.width, s.height]).toEqual(s.sideways ? [l.height, l.width] : [l.width, l.height]);
+          for (const other of l.slots.slice(i + 1)) {
+            const apart = s.x + s.width <= other.x || other.x + other.width <= s.x || s.y + s.height <= other.y || other.y + other.height <= s.y;
+            expect(apart).toBe(true);
+          }
+        }
       }
-      expect(l.slots[1]!.x - (l.slots[0]!.x + l.width)).toBeCloseTo(6);
     }
     expect(labelLayout('sticker')).toMatchObject({ width: 52, height: 83.6 });
     expect(labelLayout('exact')).toMatchObject({ width: 54, height: 85.6 });
+  });
+
+  it('turns the label on its side for the sideways places', () => {
+    const label = Buffer.from(renderLabel(art, labelLayout('sticker'), true));
+    expect([label.readUInt32BE(16), label.readUInt32BE(20)]).toEqual([987, 614]);
+  });
+
+  it('carries on after the places already used on a sheet', async () => {
+    const first = await labelsPdf(Array(4).fill(art), 'sticker');
+    expect(first).toMatchObject({ pages: 1, nextSkip: 4 });
+    const rest = await labelsPdf(Array(8).fill(art), 'sticker', { skip: first.nextSkip });
+    expect(rest).toMatchObject({ pages: 2, nextSkip: 1 });
+    await expect(labelsPdf([art], 'sticker', { skip: 11 })).rejects.toThrow(/at most 10/);
+  });
+
+  it('draws a track list label, also for long cards and right-to-left titles', () => {
+    for (const [title, tracks] of [['Songs', ['One', 'Two']], ['שירים לפני השינה', Array.from({ length: 100 }, (_, i) => `שיר מספר ${i + 1} עם שם ארוך מאוד מאוד`)]] as const) {
+      const label = Buffer.from(trackListArt(title, [...tracks]).bytes);
+      expect([label.readUInt32BE(16), label.readUInt32BE(20)]).toEqual([614, 987]);
+    }
   });
 
   it('renders each label at 300 dpi with transparent rounded corners', () => {
@@ -46,7 +75,7 @@ describe('label layout', () => {
   });
 
   it('builds a multi-page A4 PDF at exact physical size', async () => {
-    const { pdf, pages } = await labelsPdf(Array(10).fill(art), 'sticker');
+    const { pdf, pages } = await labelsPdf(Array(12).fill(art), 'sticker');
     expect(pages).toBe(2);
     const doc = await PDFDocument.load(pdf);
     expect(doc.getPageCount()).toBe(2);
@@ -82,12 +111,17 @@ describe('make_labels', () => {
       });
       const content = result.content as { type: string; text?: string }[];
       expect(content[0]!.type).toBe('image');
-      expect(content[1]!.text).toMatch(/Saved 4 label\(s\) on 1 A4 page.*5 more label\(s\) would fit/s);
+      expect(content[1]!.text).toMatch(/Saved 4 label\(s\) on 1 A4 page.*7 more label\(s\) would fit.*skip: 4/s);
       expect(existsSync(out)).toBe(true);
       expect((await PDFDocument.load(await readFile(out))).getPageCount()).toBe(1);
 
       const again = await client.callTool({ name: 'make_labels', arguments: { labels: [{ image_path: image }], output_path: out } });
       expect((again.content as { text: string }[])[0]!.text).toMatch(/already exists/);
+
+      const both = await client.callTool({ name: 'make_labels', arguments: { labels: [{ card_id: withCover, face: 'both' }], skip: 4, paper: 'letter', output_path: join(dataDir, 'both.pdf') } });
+      expect((both.content as { text?: string }[])[1]!.text).toMatch(/Saved 2 label\(s\) on 1 US Letter page[\s\S]*skip: 6/);
+      const listless = await client.callTool({ name: 'make_labels', arguments: { labels: [{ image_path: image, face: 'track_list' }], output_path: join(dataDir, 'y.pdf') } });
+      expect((listless.content as { text: string }[])[0]!.text).toMatch(/needs card_id/);
 
       const missing = await client.callTool({ name: 'make_labels', arguments: { labels: [{ card_id: noCover }], output_path: join(dataDir, 'x.pdf') } });
       expect(missing.isError).toBe(true);

@@ -107,7 +107,7 @@ view.start('yoto-cards-cover-picker', result => {
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-labelledby', 'title');
   grid.append(...data.options.map(option => {
-    const style = NAMES[option.style] ?? option.style;
+    const style = option.idea ?? NAMES[option.style] ?? option.style;
     const canvas = el('canvas', { width: data.preview.width, height: data.preview.height });
     const card = el('button', { type: 'button', className: 'cover' },
       el('span', { className: 'art' }, canvas, el('span', { className: 'tick' }, icon('tick'))),
