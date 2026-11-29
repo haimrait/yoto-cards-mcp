@@ -1,17 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1f6f78"/>
-  <rect x="136" y="72" width="240" height="368" rx="36" fill="#fdf6e3"/>
-  <rect x="136" y="72" width="240" height="368" rx="36" fill="none" stroke="#123f45" stroke-width="10"/>
-  <!-- a 16x16-style pixel music note, like a track icon on the player -->
-  <g fill="#e0573b">
-    <rect x="276" y="136" width="20" height="160"/>
-    <rect x="296" y="136" width="20" height="20"/>
-    <rect x="316" y="156" width="20" height="20"/>
-    <rect x="316" y="176" width="20" height="20"/>
-    <rect x="296" y="196" width="20" height="20"/>
-    <rect x="216" y="276" width="60" height="20"/>
-    <rect x="196" y="296" width="100" height="40"/>
-    <rect x="216" y="336" width="60" height="20"/>
+  <!-- The tilted tile from the top of every screen, with its pixel music note -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5332d0"/>
+      <stop offset="0.55" stop-color="#8349e6"/>
+      <stop offset="1" stop-color="#c64fc9"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <circle cx="440" cy="60" r="150" fill="#ffffff" opacity="0.12"/>
+  <g transform="rotate(-6 256 256)">
+    <rect x="96" y="116" width="320" height="320" rx="80" fill="#000000" opacity="0.22"/>
+    <rect x="96" y="96" width="320" height="320" rx="80" fill="#d9a92f"/>
+    <rect x="96" y="96" width="320" height="298" rx="80" fill="#ffd25e"/>
+    <path transform="translate(142 126) scale(30)" d="M4 0h1v7h-1z M5 1h1v1h1v2h-1v-1h-1z M2 5h2v3h-2z M1 6h1v1h-1z" fill="#3a1d7a" shape-rendering="crispEdges"/>
   </g>
-  <rect x="176" y="384" width="160" height="16" rx="8" fill="#123f45" opacity="0.25"/>
 </svg>
