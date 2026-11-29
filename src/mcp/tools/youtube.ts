@@ -5,6 +5,7 @@ import type { App } from '../../app.js';
 import { formatDuration } from '../../cards/edit.js';
 import { planCards } from '../../feeds/feed.js';
 import { parseYoutubeUrl, readYoutube } from '../../media/youtube.js';
+import { approvalHint } from '../apps.js';
 import { ok } from '../respond.js';
 import { defineTool, READ_ONLY } from '../tool.js';
 
@@ -27,7 +28,7 @@ export function registerYoutubeTools(server: McpServer, app: App): void {
       }),
       annotations: READ_ONLY,
     },
-    async ({ url, limit, offset }) => {
+    async ({ url, limit, offset }, ctx) => {
       const link = parseYoutubeUrl(url, 'playlist');
       const start = offset ?? 0;
       const listing = await readYoutube(link, app.sourceOptions.youtube!, { offset: start, limit: limit ?? 50 });
@@ -45,7 +46,7 @@ export function registerYoutubeTools(server: McpServer, app: App): void {
         (plan.cards.length > 1 ? `They need ${plan.cards.length} cards. ` : '') +
         (plan.skipped.length ? `${plan.skipped.length} cannot go on a card (see plan.skipped). ` : '') +
         (more ? `More videos: call again with offset ${start + listing.videos.length}.` : '');
-      return ok(summary, {
+      return ok(`${summary}${approvalHint(server, ctx)}`, {
         kind: listing.kind,
         title: listing.title,
         ...(listing.channel ? { channel: listing.channel } : {}),
@@ -63,7 +64,7 @@ export function registerYoutubeTools(server: McpServer, app: App): void {
           cards: plan.cards.map(c => ({ card: c.card, videos: c.episodes, count: c.count, length: formatDuration(c.seconds) })),
           skipped: plan.skipped.map(s => ({ ...s, reason: s.reason === 'no downloadable audio' ? 'live stream' : s.reason })),
         },
-        rights: 'Only add videos the family has the right to use; adding YouTube audio asks the parent to confirm this.',
+        rights: 'Only add videos the family has the right to use. The server asks the parent to confirm this when the tracks are added.',
       });
     },
   );

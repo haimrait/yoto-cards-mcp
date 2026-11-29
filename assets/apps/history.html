@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earlier versions</title>
+<style>
+/*shared.css*/
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Earlier versions</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+let data;
+let asking;
+
+const when = iso => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+async function restore(backup) {
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  status('Restoring…', 'busy');
+  try {
+    const result = await view.call('restore_card', { card_id: data.cardId, backup_id: backup.backupId, confirm: true });
+    const text = view.text(result).split('\n')[0];
+    if (!/^(Restored|The card had been deleted)/.test(text)) throw new Error(text);
+    asking = undefined;
+    content.replaceChildren();
+    status(`The card is back as it was on ${when(backup.savedAt)}`, 'done');
+    view.remember(`On screen, the parent restored card ${data.cardId} to backup ${backup.backupId}.`);
+  } catch (error) {
+    draw();
+    status(error.message, 'bad');
+  }
+}
+
+function draw() {
+  heading(data.title ? `Earlier versions of “${data.title}”` : 'Earlier versions', 'A copy is saved before every change.');
+  content.replaceChildren(el('ol', { className: 'list' }, ...data.backups.map(backup => {
+    const what = el('span', { className: 'grow' }, el('span', { className: 'title' }, when(backup.savedAt)),
+      el('span', { className: 'sub', dir: 'auto' }, `${backup.reason} · ${backup.tracks} track${backup.tracks === 1 ? '' : 's'}`));
+    const item = el('div', { className: 'row' }, el('span', { className: 'number' }, String(data.backups.indexOf(backup) + 1)), what);
+    if (asking === backup.backupId) {
+      item.append(action('Keep current', () => { asking = undefined; draw(); }, 'secondary'), action('Restore', () => restore(backup)));
+    } else {
+      item.append(action('Restore…', () => { asking = backup.backupId; draw(); }, 'secondary'));
+    }
+    return el('li', {}, item);
+  })));
+  bar(...(asking ? [note('Restoring replaces the card. The current version is saved first.', 'question')] : []));
+}
+
+view.start('yoto-cards-history', async result => {
+  data = result?.structuredContent;
+  // This screen may be an old one drawn again, with newer copies saved since.
+  if (data?.view === 'history' && view.host.serverTools) {
+    try {
+      const latest = await view.call('list_backups', { card_id: data.cardId });
+      data.backups = latest.structuredContent?.backups ?? view.json(latest) ?? data.backups;
+    } catch { /* keep the list we have */ }
+  }
+  if (data?.view !== 'history' || !data.backups.length) {
+    heading('Earlier versions', '');
+    return status('No earlier versions to show.');
+  }
+  draw();
+});
+</script>
+</body>
+</html>

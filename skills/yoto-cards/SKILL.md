@@ -20,7 +20,9 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
 - **Look before you ask.** Use `account_status`, `list_cards` and `get_card` to find out
   what you can, instead of asking.
 - **Plan, show, then act.** Before anything that uploads or changes a card, show a short
-  numbered table (title, length if known, where it comes from) and wait for a yes. Apps
+  numbered table (title, length if known, where it comes from) and wait for a yes. **Ask
+  once:** when a tool result says the app has an approval screen, skip the table and the
+  question and call `create_card` / `add_tracks` straight away; the screen does both. Apps
   that support forms also show the parent the plan from `create_card` / `add_tracks`
   before anything uploads; a "did not confirm" answer means they said no, so ask what to
   change.
@@ -48,6 +50,20 @@ with Yoto; it is not made by Yoto. Say so if asked, and never present it as offi
      Either way, tell them it is Yoto's own login page and they will be asked to allow
      access. Afterwards confirm with `account_status`.
 2. Then go straight to what they asked for. Do not narrate setup that was already done.
+
+## Apps with screens
+
+In some apps (such as Claude Desktop) tools show a screen in the chat:
+
+- `create_card` / `add_tracks` may answer **"Waiting for the parent"**: they approve with a
+  button. Nothing is uploaded until they tap it. Say so in one line and wait; never call the
+  tool again for the same tracks.
+- When the parent wants to choose or arrange things themselves, use `choose_episodes` (tick
+  podcast episodes), `edit_card` (reorder, rename, remove), `choose_icon` (tap an icon),
+  `design_cover` with `card_id` (tap a cover) and `list_backups` (restore). Then wait.
+- You may not hear what the parent tapped. Before saying whether something was uploaded or
+  changed, check with `list_jobs` or `get_card`; never assume it is still waiting.
+- After a parent acts on screen, check with `get_card` before changing the same card.
 
 ## The main jobs
 

@@ -2,12 +2,14 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import type { App } from '../../app.js';
-import { summarizeCard } from '../../cards/edit.js';
+import { cardTotals, summarizeCard } from '../../cards/edit.js';
 import { startCreateCard } from '../../jobs/tracks.js';
 import { CARD_LANGUAGES, CATEGORIES } from '../../yoto/types.js';
-import { approvePlan, confirmAction } from '../confirm.js';
+import { approvalHint, forView, supportsApps, viewMeta } from '../apps.js';
+import { approvePlan, canAskWithForm, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
+import { askOnScreen, jobView } from '../uploads.js';
 import { AllowDuplicatesInput, CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
 
 const DetailsInput = {
@@ -36,14 +38,14 @@ export function registerCardTools(server: McpServer, app: App): void {
       }),
       annotations: READ_ONLY,
     },
-    async ({ query }) => {
+    async ({ query }, ctx) => {
       const cards = await app.client.listCards();
       const q = query?.toLowerCase().trim();
       const rows = cards
         .filter(c => !q || c.title.toLowerCase().includes(q))
         .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
         .map(c => ({ cardId: c.cardId, title: c.title, hasCover: Boolean(c.metadata?.cover?.imageL), updatedAt: c.updatedAt }));
-      return ok(`${rows.length} card${rows.length === 1 ? '' : 's'}${q ? ` matching "${query}"` : ''}.`, rows);
+      return ok(`${rows.length} card${rows.length === 1 ? '' : 's'}${q ? ` matching "${query}"` : ''}.${approvalHint(server, ctx)}`, rows);
     },
   );
 
@@ -56,9 +58,28 @@ export function registerCardTools(server: McpServer, app: App): void {
       input: z.object({ card_id: CardIdInput }),
       annotations: READ_ONLY,
     },
-    async ({ card_id }) => {
+    async ({ card_id }, ctx) => {
       const card = await app.cards.get(card_id);
-      return ok(`"${card.title}" has ${card.content.chapters.length} track(s).`, summarizeCard(card));
+      return forView(server, ctx, ok(`"${card.title}" has ${card.content.chapters.length} track(s).${approvalHint(server, ctx)}`, summarizeCard(card)), () => ({ card: summarizeCard(card), used: cardTotals(card.content.chapters) }));
+    },
+  );
+
+  defineTool(
+    server,
+    'edit_card',
+    {
+      title: 'Edit a card on screen',
+      description:
+        'Show the parent a card so they can reorder, rename and remove tracks themselves. Use it when they want to arrange a card; for your own ' +
+        'checks use get_card. In apps without screens it only lists the tracks.',
+      input: z.object({ card_id: CardIdInput }),
+      annotations: READ_ONLY,
+      meta: viewMeta('card'),
+    },
+    async ({ card_id }, ctx) => {
+      const card = await app.cards.get(card_id);
+      const note = supportsApps(server, ctx) ? ' The parent can change it on screen; wait for them, and call get_card before changing it yourself.' : '';
+      return forView(server, ctx, ok(`"${card.title}" has ${card.content.chapters.length} track(s).${note}`, summarizeCard(card)), () => ({ card: summarizeCard(card) }));
     },
   );
 
@@ -69,7 +90,7 @@ export function registerCardTools(server: McpServer, app: App): void {
       title: 'Create a card',
       description:
         'Create a new Make Your Own card, optionally with its tracks. Tracks are downloaded, checked, uploaded and transcoded by Yoto in the background, then the card is written once with all of them in order. ' +
-        'Before calling, show the parent the planned track list and get their OK. A card holds at most 100 tracks and 5 hours; each track at most 60 minutes and 100 MB.',
+        'Before calling, show the parent the planned track list and get their OK, unless a result said this app has an approval screen. A card holds at most 100 tracks and 5 hours; each track at most 60 minutes and 100 MB.',
       input: z.object({
         title: z.string().min(1).max(140).describe('Card title in the content\'s own language.'),
         tracks: z.array(TrackInput).max(100).optional(),
@@ -80,6 +101,7 @@ export function registerCardTools(server: McpServer, app: App): void {
         ...DetailsInput,
       }),
       annotations: WRITE,
+      meta: viewMeta('upload'),
     },
     async ({ title, tracks, normalize_volume, allow_duplicates, wait_seconds, confirm, description, category, languages, min_age, max_age }, ctx) => {
       const metadata = {
@@ -96,13 +118,16 @@ export function registerCardTools(server: McpServer, app: App): void {
       }
       const requests = toTrackRequests(tracks);
       const youtube = hasYoutube(requests);
+      if (!canAskWithForm(server, ctx) && supportsApps(server, ctx)) {
+        return askOnScreen(app, { kind: 'create', draft, requests, normalizeVolume: normalize_volume, allowDuplicates: allow_duplicates });
+      }
       const message = `Create the Yoto card "${title}" with ${requests.length} track(s)?\n${planLines(requests)}${youtube ? `\n\n${YOUTUBE_RIGHTS}` : ''}`;
       const approval = youtube ? confirmAction(server, ctx, message, confirm) : approvePlan(server, ctx, message);
       if (!approval.confirmed) return approval.result;
       const job = await startCreateCard({ cards: app.cards, jobs: app.jobs, sourceOptions: app.sourceOptions, normalizeVolume: normalize_volume, allowDuplicates: allow_duplicates }, draft, requests);
       const latest = (await app.jobs.wait(job.jobId, (wait_seconds ?? 25) * 1000)) ?? job;
       const { summary, data } = describeJob(latest);
-      return ok(summary, data);
+      return forView(server, ctx, ok(summary, data), () => ({ job: jobView(latest) }));
     },
   );
 

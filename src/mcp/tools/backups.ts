@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import type { App } from '../../app.js';
+import { forView, viewMeta } from '../apps.js';
 import { confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { defineTool, READ_ONLY, WRITE } from '../tool.js';
@@ -16,11 +17,15 @@ export function registerBackupTools(server: McpServer, app: App): void {
       description: 'Versions of a card saved automatically before each change this server made (newest first, up to 25).',
       input: z.object({ card_id: CardIdInput }),
       annotations: READ_ONLY,
+      meta: viewMeta('history'),
     },
-    async ({ card_id }) => {
+    async ({ card_id }, ctx) => {
       const backups = await app.cards.listBackups(card_id);
-      if (backups.length === 0) return ok('No backups for that card yet. Backups are made before every change this server makes.');
-      return ok(`${backups.length} backup(s), newest first.`, backups);
+      const result =
+        backups.length === 0
+          ? ok('No backups for that card yet. Backups are made before every change this server makes.')
+          : ok(`${backups.length} backup(s), newest first.`, backups);
+      return forView(server, ctx, result, () => ({ view: 'history', cardId: card_id, title: backups[0]?.title, backups }));
     },
   );
 

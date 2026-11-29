@@ -8,13 +8,14 @@ import { COVER_STYLES, COVER_PREVIEW, coverPreview, renderCovers } from '../../c
 import { DRAFT_PREFIX } from '../../icons/drafts.js';
 import { emojiToIcon } from '../../icons/emoji.js';
 import { encodeGif } from '../../icons/gif.js';
-import { gridFromImage, iconPng, motionSheet, previewSheet, renderGrid } from '../../icons/grid.js';
+import { gridFromImage, iconPixels, iconPng, motionSheet, previewSheet, renderGrid } from '../../icons/grid.js';
+import type { Rgba } from '../../icons/png.js';
 import { animate, MOTION_HELP, MOTIONS } from '../../icons/motion.js';
 import { prepareImage } from '../../media/source.js';
 import { mapLimit } from '../../util/async.js';
 import { UserFacingError } from '../../util/errors.js';
 import { COVER_TYPES } from '../../yoto/types.js';
-import { COVER_PICKER_URI, supportsApps, uiToolMeta } from '../apps.js';
+import { forView, supportsApps, viewMeta } from '../apps.js';
 import { confirmAction } from '../confirm.js';
 import { ok, okWithImage } from '../respond.js';
 import { defineTool, READ_ONLY, WRITE } from '../tool.js';
@@ -48,6 +49,66 @@ export function registerArtTools(server: McpServer, app: App): void {
       const matches = searchIcons(await app.client.listPublicIcons(), query, limit ?? 12);
       if (matches.length === 0) return ok(`No Yoto icons match "${query}". Try simpler or related English words.`);
       return ok(`${matches.length} icon(s) for "${query}", best first.`, matches.map(({ score: _s, ...m }) => m));
+    },
+  );
+
+  defineTool(
+    server,
+    'choose_icon',
+    {
+      title: 'Choose a track icon on screen',
+      description:
+        'Show the parent several icons for one track to tap: Yoto library matches for `query` (English words) and/or pixel art made from ' +
+        '`emoji`. Use it when the parent wants to choose; otherwise pick with search_icons / make_icon and use set_track_icons. In apps ' +
+        'without screens it returns a numbered preview to show in chat.',
+      input: z.object({
+        card_id: CardIdInput,
+        track: z.number().int().min(1).max(100),
+        query: z.string().min(1).max(100).optional(),
+        emoji: z.array(z.string().min(1).max(32)).min(1).max(6).optional(),
+      }),
+      annotations: READ_ONLY,
+      meta: viewMeta('icons'),
+    },
+    async ({ card_id, track, query, emoji }, ctx) => {
+      if (!query && !emoji?.length) throw new UserFacingError('bad_icon', 'Give query (English words), emoji, or both.');
+      const card = await app.cards.get(card_id);
+      const chapter = card.content.chapters[track - 1];
+      if (!chapter) throw new UserFacingError('bad_track_number', `"${card.title}" has no track ${track}.`);
+      const options: { icon: string; label: string; image: Rgba }[] = [];
+      for (const e of emoji ?? []) {
+        const image = await emojiToIcon(e, app.emojiSource);
+        const draft = await app.iconDrafts.save(image, `emoji ${e}`);
+        options.push({ icon: `draft:${draft.draftId}`, label: `Pixel ${e}`, image });
+      }
+      if (query) {
+        const matches = searchIcons(await app.client.listPublicIcons(), query, 12 - options.length);
+        const found = await mapLimit(matches, 4, async match => {
+          if (!match.previewUrl) return undefined;
+          try {
+            const picture = await prepareImage({ url: match.previewUrl }, app.sourceOptions);
+            return { icon: match.icon, label: match.title || 'icon', image: iconPixels(new Uint8Array(await picture.blob.arrayBuffer()), picture.blob.type) };
+          } catch {
+            return undefined; // an icon whose picture cannot be read is left out
+          }
+        });
+        options.push(...found.filter((f): f is NonNullable<typeof f> => Boolean(f)));
+      }
+      if (!options.length) return ok(`No icons to show for "${query}". Try simpler English words, or emoji.`);
+      const screen = supportsApps(server, ctx);
+      const result = okWithImage(
+        `${options.length} icon(s) for track ${track} "${chapter.title}", numbered in the preview. ` +
+          (screen ? 'The parent can tap one on screen; wait for them.' : 'Show them and use the chosen value with set_track_icons.'),
+        previewSheet(options.map(o => o.image)),
+        options.map((o, i) => ({ option: i + 1, icon: o.icon, label: o.label })),
+      );
+      return forView(server, ctx, result, () => ({
+        view: 'icons',
+        cardId: card_id,
+        track,
+        trackTitle: chapter.title,
+        options: options.map(o => ({ icon: o.icon, label: o.label, ...gridFromImage(o.image) })),
+      }));
     },
   );
 
@@ -172,8 +233,8 @@ export function registerArtTools(server: McpServer, app: App): void {
     {
       title: 'Design cover options',
       description:
-        'Design cover options for a card and SEE them before anything is uploaded. Builds up to three really different layouts ' +
-        '(poster, framed, playful) around the show\'s own artwork (pass its image, e.g. the show image from read_feed), ' +
+        'Design cover options for a card and SEE them before anything is uploaded. Builds up to four really different layouts ' +
+        '(poster, framed, playful, arch) around the show\'s own artwork (pass its image, e.g. the show image from read_feed), ' +
         'in colours taken from that artwork, with the title in plain readable text (Hebrew and other right-to-left text work) ' +
         'and a few emoji decorations drawn from the content. Without artwork, `hero_emoji` becomes the main picture. ' +
         'Returns one preview image with the options numbered and a "cover:…" value per option for set_cover. ' +
@@ -185,12 +246,12 @@ export function registerArtTools(server: McpServer, app: App): void {
         artwork_path: z.string().optional().describe('Absolute path to a picture on this computer (local use only).'),
         hero_emoji: z.string().max(32).optional().describe('Main picture when there is no artwork, e.g. "🦖".'),
         decorations: z.array(z.string().max(32)).max(6).optional().describe('Up to 6 emoji for things that happen in the content, e.g. ["🐙", "🌊", "⭐"].'),
-        styles: z.array(z.enum(COVER_STYLES)).min(1).max(3).optional().describe('Which layouts to make (default: all three).'),
+        styles: z.array(z.enum(COVER_STYLES)).min(1).max(4).optional().describe('Which layouts to make (default: all four).'),
         accent_color: z.string().optional().describe('Override the main colour, e.g. "#7b1fa2".'),
         card_id: CardIdInput.optional().describe('The card the cover is for, if it exists. Lets apps with a cover picker set the chosen one in one tap.'),
       }),
       annotations: READ_ONLY,
-      meta: uiToolMeta(COVER_PICKER_URI),
+      meta: viewMeta('cover-picker'),
     },
     async ({ title, subtitle, artwork_url, artwork_path, hero_emoji, decorations, styles, accent_color, card_id }, ctx) => {
       const card = card_id ? await app.cards.get(card_id) : undefined;

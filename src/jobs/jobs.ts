@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Store } from '../storage/store.js';
+import { sleep } from '../util/async.js';
 import { describeError, UserFacingError } from '../util/errors.js';
 import { log } from '../util/log.js';
 
@@ -37,16 +38,22 @@ export interface JobContext {
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set(['completed', 'partial', 'failed', 'interrupted']);
 const KEEP_JOBS = 50;
+/** A running job saves itself this often, and looks for a cancel request. */
+const HEARTBEAT_MS = 2_000;
+/** A running job not saved for this long belongs to a process that has gone. */
+const STALE_MS = 30_000;
+const POLL_MS = 500;
+const JOB_ID = /^[a-f0-9-]{4,36}$/;
 
 /**
  * Long work (download → upload → transcode → card write) runs here, detached
  * from the tool call that started it, so no client times out waiting. Records
- * are persisted, so a job's outcome can still be read after a restart; a job
- * that was running when the process died is reported as interrupted.
+ * are persisted, so a job can be followed and cancelled from another copy of
+ * the server, and its outcome read after a restart. A job whose process died
+ * stops being saved and is then reported as interrupted.
  */
 export class JobManager {
   private live = new Map<string, { record: JobRecord; done: Promise<void>; abort: AbortController }>();
-  private recovered = false;
 
   constructor(
     private readonly store: Store,
@@ -57,22 +64,20 @@ export class JobManager {
     return `accounts/${this.accountId}/jobs/${jobId}`;
   }
 
-  private async recover(): Promise<void> {
-    if (this.recovered) return;
-    this.recovered = true;
-    for (const key of await this.store.list(`accounts/${this.accountId}/jobs`)) {
-      const record = await this.store.get<JobRecord>(key);
-      if (record && !TERMINAL.has(record.status) && !this.live.has(record.jobId)) {
-        record.status = 'interrupted';
-        record.error = { code: 'interrupted', message: 'The server stopped before this job finished. Check the card and add any missing tracks again.' };
-        record.updatedAt = new Date().toISOString();
-        await this.store.set(key, record);
-      }
-    }
+  private cancelKey(jobId: string) {
+    return `accounts/${this.accountId}/job-cancels/${jobId}`;
+  }
+
+  private async settle(record: JobRecord): Promise<JobRecord> {
+    if (TERMINAL.has(record.status) || this.live.has(record.jobId) || Date.now() - Date.parse(record.updatedAt) < STALE_MS) return record;
+    record.status = 'interrupted';
+    record.error = { code: 'interrupted', message: 'The server stopped before this job finished. Check the card and add any missing tracks again.' };
+    record.updatedAt = new Date().toISOString();
+    await this.store.set(this.key(record.jobId), record);
+    return record;
   }
 
   async start(kind: string, summary: string, items: Omit<JobItem, 'index' | 'status'>[], run: (ctx: JobContext) => Promise<Record<string, unknown>>): Promise<JobRecord> {
-    await this.recover();
     const now = new Date().toISOString();
     const record: JobRecord = {
       jobId: randomUUID().slice(0, 8),
@@ -104,6 +109,13 @@ export class JobManager {
       },
     };
 
+    const heartbeat = setInterval(() => {
+      void (async () => {
+        if (await this.store.get(this.cancelKey(record.jobId))) this.abort(abort);
+        await persist();
+      })().catch(error => log.warn('job heartbeat failed', { error: String(error) }));
+    }, HEARTBEAT_MS);
+
     const done = (async () => {
       try {
         record.result = await run(ctx);
@@ -114,7 +126,9 @@ export class JobManager {
         record.error = describeError(error);
         if (!(error instanceof UserFacingError)) log.error('job crashed', { jobId: record.jobId, error: String(error) });
       }
+      clearInterval(heartbeat);
       await persist();
+      await this.store.delete(this.cancelKey(record.jobId));
       await this.prune();
     })();
 
@@ -124,40 +138,53 @@ export class JobManager {
   }
 
   async get(jobId: string): Promise<JobRecord | undefined> {
-    await this.recover();
     const live = this.live.get(jobId);
     if (live) return structuredClone(live.record);
-    if (!/^[a-f0-9-]{4,36}$/.test(jobId)) return undefined;
-    return this.store.get<JobRecord>(this.key(jobId));
+    if (!JOB_ID.test(jobId)) return undefined;
+    const record = await this.store.get<JobRecord>(this.key(jobId));
+    return record && this.settle(record);
   }
 
   /** Waits up to `ms` for a job to finish; returns its latest state either way. */
   async wait(jobId: string, ms: number): Promise<JobRecord | undefined> {
     const live = this.live.get(jobId);
-    if (live && ms > 0) {
-      let timer: NodeJS.Timeout | undefined;
-      await Promise.race([live.done, new Promise<void>(resolve => (timer = setTimeout(resolve, ms)))]);
-      clearTimeout(timer);
+    if (live) {
+      if (ms > 0) {
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([live.done, new Promise<void>(resolve => (timer = setTimeout(resolve, ms)))]);
+        clearTimeout(timer);
+      }
+      return this.get(jobId);
     }
-    return this.get(jobId);
+    // Another copy of the server may be running it: watch what it saves.
+    const deadline = Date.now() + ms;
+    let record = await this.get(jobId);
+    while (record && !TERMINAL.has(record.status) && Date.now() < deadline) {
+      await sleep(Math.min(POLL_MS, Math.max(0, deadline - Date.now())));
+      record = await this.get(jobId);
+    }
+    return record;
   }
 
   async list(limit = 10): Promise<JobRecord[]> {
-    await this.recover();
     const keys = await this.store.list(`accounts/${this.accountId}/jobs`);
-    const records = (await Promise.all(keys.map(k => this.store.get<JobRecord>(k)))).filter((r): r is JobRecord => Boolean(r));
-    for (const live of this.live.values()) {
-      const i = records.findIndex(r => r.jobId === live.record.jobId);
-      if (i >= 0) records[i] = structuredClone(live.record);
-    }
+    const saved = (await Promise.all(keys.map(k => this.store.get<JobRecord>(k)))).filter((r): r is JobRecord => Boolean(r));
+    const records = await Promise.all(saved.map(async r => this.live.has(r.jobId) ? structuredClone(this.live.get(r.jobId)!.record) : this.settle(r)));
     return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
-  cancel(jobId: string): boolean {
+  /** True when the job was running and has been told to stop. */
+  async cancel(jobId: string): Promise<boolean> {
+    const record = await this.get(jobId);
+    if (!record || TERMINAL.has(record.status)) return false;
     const live = this.live.get(jobId);
-    if (!live || TERMINAL.has(live.record.status)) return false;
-    live.abort.abort(new UserFacingError('cancelled', 'The job was cancelled.'));
+    if (live) this.abort(live.abort);
+    else await this.store.set(this.cancelKey(jobId), { requestedAt: new Date().toISOString() });
     return true;
+  }
+
+  private abort(controller: AbortController): void {
+    controller.abort(new UserFacingError('cancelled', 'The job was cancelled.'));
   }
 
   private async prune(): Promise<void> {

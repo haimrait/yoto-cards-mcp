@@ -1,22 +1,11 @@
-import { spawn } from 'node:child_process';
-
 import { inputRequired, inputResponse, type McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import type { App } from '../../app.js';
+import { supportsApps, viewMeta } from '../apps.js';
 import { canOpenUrl } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
-
-function openInBrowser(url: string): void {
-  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
-  const args = process.platform === 'win32' ? ['/c', 'start', '""', url] : [url];
-  try {
-    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
-  } catch {
-    /* the link is in the result anyway */
-  }
-}
 
 const SCOPE_HELP: Record<string, string> = {
   'user:content:view': 'read Make Your Own cards',
@@ -86,10 +75,12 @@ export function registerAccountTools(server: McpServer, app: App): void {
       input: z.object({
         open_browser: z.boolean().optional().describe('Also open the link in the default browser of the computer running this server (local use only).'),
         wait_seconds: z.number().int().min(0).max(55).optional().describe('How long to wait for the approval before returning (default 30).'),
+        show_link: z.boolean().optional().describe('Give the link as text instead of a button, when the parent sees no button.'),
       }),
       annotations: WRITE,
+      meta: viewMeta('sign-in'),
     },
-    async ({ open_browser, wait_seconds }, ctx) => {
+    async ({ open_browser, wait_seconds, show_link }, ctx) => {
       // Where the client can open links itself, it shows the parent the real Yoto address and
       // asks before opening it; the link never passes through the conversation.
       let started: Awaited<ReturnType<typeof app.signIn.begin>> | undefined;
@@ -119,9 +110,18 @@ export function registerAccountTools(server: McpServer, app: App): void {
       }
 
       started ??= await app.signIn.begin();
-      if (open_browser) openInBrowser(started.url);
+      if (open_browser) await app.openBrowser(started.url);
+      // A screen with a button: the link goes to the parent's screen, not into the conversation.
+      if (started.listening && supportsApps(server, ctx) && !show_link) {
+        const result = ok(
+          'The parent sees a "Connect Yoto" button that opens Yoto\'s own sign-in page. Ask them to tap it, then check account_status when they say they are done. ' +
+            'If the button does nothing, call sign_in with open_browser: true; if they see no button, call sign_in with show_link: true.',
+        );
+        return { ...result, structuredContent: { view: 'sign-in', url: started.url } };
+      }
       const instructions = started.listening
-        ? 'Ask the parent to open the link and approve. When they see "Signed in to Yoto" they can close the tab.'
+        ? 'Ask the parent to open the link in their normal web browser (not a browser inside this app, which cannot come back to this computer) and approve. ' +
+          'When they see "Signed in to Yoto" they can close the tab.'
         : `Ask the parent to open the link and approve. The browser will then show an error page at ${app.config.redirectUri}; that is expected. ` +
           'Ask them to copy the full address from the address bar and pass it to finish_sign_in.';
       if (!started.listening) return ok(instructions, { signInUrl: started.url, note: started.listenError });

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Yoto</title>
+<style>
+/*shared.css*/
+.link { margin-top: 12px; overflow-wrap: anywhere; user-select: all; font-size: 12px; color: var(--muted); }</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Connect Yoto</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+let data;
+let polling = false;
+
+async function open() {
+  let opened = true;
+  try {
+    // The computer's own browser: an app's built-in browser blocks the way back from Yoto.
+    await view.call('open_sign_in', { url: data.url });
+  } catch {
+    try {
+      if (!view.host.openLinks) throw new Error('no link opening');
+      await view.openLink(data.url);
+    } catch {
+      opened = false;
+    }
+  }
+  content.replaceChildren(
+    el('p', {}, opened ? 'Your web browser should open. If not, copy this address into Chrome or Safari:' : 'Copy this address into Chrome or Safari:'),
+    el('p', { className: 'link' }, data.url),
+  );
+  wait();
+}
+
+async function wait() {
+  bar(note('Waiting for you to approve on Yoto’s page…', 'busy'), action('Open again', open, 'secondary'));
+  if (polling) return;
+  polling = true;
+  for (let i = 0; i < 200; i++) {
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    try {
+      if (view.text(await view.call('account_status')).startsWith('Signed in')) {
+        content.replaceChildren();
+        status('Your Yoto account is connected', 'done');
+        return view.remember('The parent signed in to Yoto using the button on screen.');
+      }
+    } catch { /* keep waiting */ }
+  }
+  polling = false;
+  status('The sign-in link expired. Ask to connect again.', 'bad');
+}
+
+view.start('yoto-cards-sign-in', async result => {
+  data = result?.structuredContent;
+  if (data?.view !== 'sign-in') {
+    heading('Connect Yoto', '');
+    return status('See the reply in the chat.');
+  }
+  heading('Connect your Yoto account', 'This opens Yoto’s own sign-in page.');
+  content.replaceChildren(el('div', { className: 'row' }, el('span', { className: 'grow' }, 'This tool is independent: it is not made by Yoto. Your password goes only to Yoto.')));
+  // This screen may be an old one drawn again after the parent already connected.
+  if (view.host.serverTools) {
+    try {
+      if (view.text(await view.call('account_status')).startsWith('Signed in to Yoto.')) {
+        content.replaceChildren();
+        return status('Your Yoto account is connected', 'done');
+      }
+    } catch { /* offer the button */ }
+  }
+  bar(action('Connect Yoto', open));
+});
+</script>
+</body>
+</html>

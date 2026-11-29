@@ -59,7 +59,10 @@ export function toTrackRequests(items: TrackInputT[]): TrackRequest[] {
 export const ConfirmRightsInput = z
   .boolean()
   .optional()
-  .describe('Only when the tracks include YouTube links: set true after the parent confirmed in this conversation that the family has the right to use that audio.');
+  .describe(
+    'Only when the tracks include YouTube links: set true after the parent confirmed in this conversation that the family has the right to use that audio. ' +
+      'Leave it out where the app shows an approval screen or form: the parent confirms there.',
+  );
 
 export const AllowDuplicatesInput = z
   .boolean()
@@ -71,16 +74,21 @@ export const YOUTUBE_RIGHTS =
 
 export const hasYoutube = (requests: TrackRequest[]) => requests.some(r => 'source' in r && 'youtube' in r.source);
 
+/** A track's name and where it comes from, as the parent should read it. */
+export function describeTrack(r: TrackRequest): { title: string; from: string } {
+  if ('stream' in r) return { title: r.title, from: `stream from ${hostOf(r.stream.url)}` };
+  if ('youtube' in r.source) return { title: r.title ?? r.source.youtube, from: 'YouTube' };
+  const from = 'url' in r.source ? hostOf(r.source.url) : 'this computer';
+  const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : r.source.path.split('/').pop());
+  return { title: name || 'Track', from };
+}
+
 /** "1. Title (example.com)" lines for a plan the parent approves; long lists are shortened. */
 export function planLines(requests: TrackRequest[], max = 12): string {
-  const label = (r: TrackRequest): string => {
-    if ('stream' in r) return `${r.title} (stream from ${hostOf(r.stream.url)})`;
-    if ('youtube' in r.source) return `${r.title ?? r.source.youtube} (YouTube)`;
-    const where = 'url' in r.source ? hostOf(r.source.url) : 'this computer';
-    const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : r.source.path.split('/').pop());
-    return `${name} (${where})`;
-  };
-  const lines = requests.slice(0, max).map((r, i) => `${i + 1}. ${label(r)}`);
+  const lines = requests.slice(0, max).map((r, i) => {
+    const { title, from } = describeTrack(r);
+    return `${i + 1}. ${title} (${from})`;
+  });
   if (requests.length > max) lines.push(`…and ${requests.length - max} more`);
   return lines.join('\n');
 }

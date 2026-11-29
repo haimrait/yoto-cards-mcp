@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card</title>
+<style>
+/*shared.css*/
+ol.list li { border-radius: 20px; background: var(--surface); box-shadow: var(--clay); border: 2px solid transparent; transition: border-color 150ms ease; }
+ol.list li.open { border-color: var(--accent); }
+ol.list li.over { border-color: var(--accent-2); border-style: dashed; }
+li > .row { box-shadow: none; border: 0; background: none; cursor: pointer; }
+li[draggable=true] > .row { cursor: grab; }
+.grip { flex: none; width: 12px; height: 20px; opacity: 0.45; background-image: radial-gradient(currentColor 1.6px, transparent 2px); background-size: 6px 7px; }
+.drawer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+.drawer .chip { flex-direction: column; gap: 2px; min-height: 56px; padding: 6px; font-size: 12px; }
+.panel { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px 14px; }
+.panel input { flex: 1; min-width: 160px; }
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Card</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+let card;
+let editing;
+let removing;
+let busy = false;
+
+async function read() {
+  const result = await view.call('get_card', { card_id: card.cardId });
+  return result.structuredContent?.card ?? view.json(result);
+}
+const order = c => JSON.stringify(c.tracks.map(t => t.title));
+
+async function change(label, tool, args) {
+  if (busy) return;
+  busy = true;
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  status(`${label}…`, 'busy');
+  try {
+    // Changes go by track number, so the numbers must still mean what the parent sees.
+    const now = await read();
+    if (order(now) !== order(card)) {
+      card = now;
+      opened = editing = removing = undefined;
+      draw();
+      status('The card had changed, so nothing was done. Check it and try again.', 'bad');
+      return;
+    }
+    await view.call(tool, { card_id: card.cardId, ...args });
+    view.remember(`On screen, the parent changed card ${card.cardId}: ${label.toLowerCase()}. Call get_card before changing it again.`);
+    card = await read();
+    editing = removing = undefined;
+    draw();
+    status(`Saved: ${label.toLowerCase()}`, 'done');
+  } catch (error) {
+    draw();
+    status(error.message, 'bad');
+  } finally {
+    busy = false;
+  }
+}
+
+const move = (from, to) => from !== to && change(`Moved track ${from}`, 'move_track', { from, to });
+
+let opened;
+
+function row(track, count) {
+  const n = track.number;
+  const facts = [track.duration ?? (track.type === 'stream' ? 'plays from the internet' : undefined), track.hasIcon ? undefined : 'no icon yet'].filter(Boolean).join(' · ');
+  const isOpen = opened === n;
+  const head = el('button', { type: 'button', className: 'row' }, el('span', { className: 'number' }, String(n)),
+    el('span', { className: 'grow' }, el('span', { className: 'title' }, track.title), el('span', { className: 'sub' }, facts)),
+    el('span', { className: 'grip' }));
+  head.setAttribute('aria-expanded', String(isOpen));
+  head.setAttribute('aria-label', `Track ${n}: ${track.title}. Tap for options.`);
+  head.addEventListener('click', () => { opened = isOpen ? undefined : n; editing = removing = undefined; draw(); });
+  const item = el('li', { className: isOpen ? 'open' : '' }, head);
+
+  if (editing === n) {
+    const input = el('input', { type: 'text', value: track.title, maxLength: 140, dir: 'auto' });
+    input.setAttribute('aria-label', `New name for track ${n}`);
+    const save = () => input.value.trim() && change(`Renamed track ${n}`, 'rename_track', { track: n, title: input.value.trim() });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { editing = undefined; draw(); } });
+    item.append(el('div', { className: 'panel' }, input, action('Save', save)));
+    queueMicrotask(() => input.focus());
+  } else if (removing === n) {
+    item.append(el('div', { className: 'panel' }, el('span', { className: 'grow' }, 'Remove this track? You can undo it later.'),
+      action('Keep', () => { removing = undefined; draw(); }, 'secondary'),
+      action('Remove', () => change(`Removed track ${n}`, 'remove_tracks', { tracks: [n], confirm: true }), 'danger')));
+  } else if (isOpen) {
+    const chip = (name, label, onClick, extra = '') => {
+      const button = el('button', { type: 'button', className: `chip ${extra}` }, icon(name, 20), label);
+      button.addEventListener('click', onClick);
+      return button;
+    };
+    const up = chip('up', 'Up', () => { opened = n - 1; move(n, n - 1); });
+    const down = chip('down', 'Down', () => { opened = n + 1; move(n, n + 1); });
+    up.disabled = n === 1;
+    down.disabled = n === count;
+    item.append(el('div', { className: 'drawer' }, up, down,
+      chip('pencil', 'Rename', () => { editing = n; draw(); }),
+      chip('trash', 'Remove', () => { removing = n; draw(); }, 'danger')));
+  }
+
+  item.draggable = editing !== n;
+  item.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', String(n)));
+  item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('over'); });
+  item.addEventListener('dragleave', () => item.classList.remove('over'));
+  item.addEventListener('drop', e => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain')); if (from) { opened = undefined; move(from, n); } });
+  return item;
+}
+
+function meter(label, value) {
+  const [used, limit] = value.split(' / ');
+  const bar = el('div', { className: 'meter' }, el('i'));
+  const share = amount(used) / (amount(limit.includes('MB') || limit.includes(':') ? limit : String(parseFloat(limit))));
+  bar.firstChild.style.width = `${Math.min(100, Math.max(3, (share || 0) * 100))}%`;
+  return el('div', {}, el('b', {}, label), bar, el('div', {}, value));
+}
+
+function draw() {
+  heading(card.title, card.tracks.length ? 'Tap a track to change it, or drag it to move it.' : 'This card has no tracks yet.');
+  content.replaceChildren(
+    card.tracks.length ? el('ol', { className: 'list' }, ...card.tracks.map(t => row(t, card.tracks.length))) : '',
+    el('div', { className: 'meters' }, meter('Tracks', card.totals.tracks), meter('Length', card.totals.duration), meter('Size', card.totals.size)),
+  );
+  bar();
+}
+
+view.start('yoto-cards-card', async result => {
+  card = result?.structuredContent?.card;
+  if (!card) {
+    heading('Card', '');
+    return status('See the reply in the chat.');
+  }
+  // This screen may be an old one drawn again: show the card as it is now.
+  if (view.host.serverTools) {
+    status('One moment…', 'busy');
+    try {
+      card = await read();
+    } catch (error) {
+      heading('Card', '');
+      return status(error.message, 'bad');
+    }
+  }
+  draw();
+});
+</script>
+</body>
+</html>

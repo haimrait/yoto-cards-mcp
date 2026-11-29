@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose episodes</title>
+<style>
+/*shared.css*/
+label.row { cursor: pointer; } .scroll { max-height: 380px; overflow: auto; margin: 0 -8px; padding: 4px 8px 12px; } label.row:has(input:checked) { border-color: var(--accent); background: var(--soft); } label.row:has(input:disabled) { opacity: 0.6; cursor: default; } .where { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; } .where label { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay); cursor: pointer; } .where label:has(input:checked) { outline: 2px solid var(--accent); } </style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Choose episodes</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+const chosen = new Set();
+let data;
+let cards = [];
+let target = 'new';
+
+const clock = s => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+const picked = () => data.episodes.filter(e => chosen.has(e.n));
+const titleInput = el('input', { type: 'text', maxLength: 140 });
+const cardSelect = el('select');
+
+function meter(label, value, max, shown) {
+  const box = el('div', { className: value > max ? 'meter over' : 'meter' }, el('i'));
+  box.firstChild.style.width = `${Math.min(100, (value / max) * 100)}%`;
+  return el('div', {}, el('b', {}, label), box, el('div', {}, shown));
+}
+
+function totals() {
+  const list = picked();
+  const seconds = list.reduce((s, e) => s + (e.seconds ?? 0), 0);
+  const bytes = list.reduce((s, e) => s + (e.bytes ?? 0), 0);
+  const room = target === 'new' ? { tracks: 0, seconds: 0, bytes: 0 } : (cards.find(c => c.cardId === cardSelect.value)?.used ?? { tracks: 0, seconds: 0, bytes: 0 });
+  return { count: list.length, tracks: list.length + room.tracks, seconds: seconds + room.seconds, bytes: bytes + room.bytes };
+}
+
+function footer() {
+  const t = totals();
+  const over = t.tracks > data.limits.tracks || t.seconds > data.limits.seconds || t.bytes > data.limits.bytes;
+  document.getElementById('meters').replaceChildren(
+    meter('Tracks', t.tracks, data.limits.tracks, `${t.tracks} / ${data.limits.tracks}`),
+    meter('Length', t.seconds, data.limits.seconds, `${clock(t.seconds)} / ${clock(data.limits.seconds)}`),
+    meter('Size', t.bytes, data.limits.bytes, `${Math.round(t.bytes / 1048576)} / ${Math.round(data.limits.bytes / 1048576)} MB`),
+  );
+  const button = action(target === 'new' ? 'Make this card' : 'Add to the card', upload);
+  button.disabled = !t.count || over || (target === 'existing' && !cardSelect.value);
+  bar(note(over ? 'Too much for one card: untick some.' : `${t.count} episode${t.count === 1 ? '' : 's'} chosen`, over ? 'bad' : undefined), button);
+}
+
+async function loadCards() {
+  if (cards.length) return;
+  cards = view.json(await view.call('list_cards')) ?? [];
+  cardSelect.replaceChildren(el('option', { value: '' }, 'Choose a card…'), ...cards.map(c => el('option', { value: c.cardId }, c.title)));
+}
+
+// Some hosts give a screen only the text of a result, so the card's totals are read from that.
+const fromTotals = totals => ({ tracks: amount(totals.tracks.split(' / ')[0]), seconds: amount(totals.duration.split(' / ')[0]), bytes: amount(totals.size.split(' / ')[0]) });
+
+// What is already on the chosen card counts toward the limits.
+async function measure() {
+  const known = cards.find(c => c.cardId === cardSelect.value);
+  if (known && !known.used) {
+    const result = await view.call('get_card', { card_id: known.cardId });
+    known.used = result.structuredContent?.used ?? fromTotals(view.json(result).totals);
+  }
+  footer();
+}
+
+function draw() {
+  heading(data.show, 'Tick the episodes to put on a card.');
+  titleInput.value = data.show.slice(0, 140);
+  titleInput.setAttribute('aria-label', 'Name of the new card');
+  cardSelect.setAttribute('aria-label', 'Card to add to');
+  cardSelect.hidden = true;
+  const radio = (value, label) => {
+    const input = el('input', { type: 'radio', name: 'where', checked: value === target });
+    input.addEventListener('change', async () => {
+      target = value;
+      titleInput.hidden = value !== 'new';
+      cardSelect.hidden = value !== 'existing';
+      try { if (value === 'existing') await loadCards(); } catch (error) { return status(error.message, 'bad'); }
+      footer();
+    });
+    return el('label', {}, input, label);
+  };
+  cardSelect.addEventListener('change', () => measure().catch(error => status(error.message, 'bad')));
+  const rows = data.episodes.map(e => {
+    const box = el('input', { type: 'checkbox', disabled: Boolean(e.unusable) });
+    box.addEventListener('change', () => { box.checked ? chosen.add(e.n) : chosen.delete(e.n); footer(); });
+    const facts = [e.date, e.seconds !== undefined ? clock(e.seconds) : 'length unknown', e.unusable].filter(Boolean).join(' · ');
+    return el('li', {}, el('label', { className: 'row' }, box, el('span', { className: 'grow' },
+      el('span', { className: 'title' }, e.title), el('span', { className: e.unusable ? 'sub bad' : 'sub' }, facts))));
+  });
+  content.replaceChildren(
+    el('div', { className: 'where' }, radio('new', 'New card'), radio('existing', 'Existing card'), titleInput, cardSelect),
+    el('div', { className: 'scroll' }, el('ol', { className: 'list' }, ...rows)),
+    el('div', { className: 'meters', id: 'meters' }),
+  );
+  footer();
+}
+
+async function upload() {
+  for (const b of document.querySelectorAll('button, input, select')) b.disabled = true;
+  status('Starting the upload…', 'busy');
+  try {
+    const where = target === 'new' ? { title: titleInput.value.trim() || data.show } : { card_id: cardSelect.value };
+    const result = await view.call('upload_episodes', { list_id: data.listId, token: data.token, episodes: picked().map(e => e.n), ...where });
+    await followJob(content, result.structuredContent?.job ?? view.json(result));
+  } catch (error) {
+    status(error.message, 'bad');
+  }
+}
+
+view.start('yoto-cards-episodes', async result => {
+  data = result?.structuredContent;
+  if (data?.view !== 'episodes' || !data.episodes.length) {
+    heading('Episodes', '');
+    return status('See the reply in the chat.');
+  }
+  if (!(await alreadyDone(content, 'episodes', data.listId, data.token))) draw();
+});
+</script>
+</body>
+</html>

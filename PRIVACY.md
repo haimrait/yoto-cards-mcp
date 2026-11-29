@@ -14,6 +14,8 @@ user account:
 - your Yoto sign-in (access and refresh tokens; never your password)
 - backups of your cards, taken before each change (25 per card)
 - records of recent uploads, including file names and links (50)
+- uploads and episode lists waiting for your tap on screen, including file names and links
+  (dropped when used, or after 30 minutes), and for 30 days which upload each tap started
 - child profiles, if you make any
 - which podcasts your cards follow
 - icon and cover drafts, and downloaded emoji artwork

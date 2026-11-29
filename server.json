@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.haimrait/yoto-cards-mcp",
+  "title": "Yoto Cards (independent)",
+  "description": "Build Yoto Make Your Own cards by chat. Independent; not made by or affiliated with Yoto.",
+  "repository": {
+    "url": "https://github.com/haimrait/yoto-cards-mcp",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "yoto-cards-mcp",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "YOTO_CLIENT_ID",
+          "description": "Public client ID of your own app from https://dashboard.yoto.dev (not a secret).",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string"
+        }
+      ]
+    },
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/haimrait/yoto-cards-mcp/releases/download/v0.3.0/yoto-cards-mcp-0.3.0.mcpb",
+      "fileSha256": "e372759d0dfb3b2d7171025e82dd4daaf66e5f996c03ae5119b02b876163c170",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

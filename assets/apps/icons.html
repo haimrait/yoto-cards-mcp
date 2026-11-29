@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose an icon</title>
+<style>
+/*shared.css*/
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; } .choice { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border-radius: 20px; border: 3px solid transparent; background: var(--surface); box-shadow: var(--clay); color: inherit; font: inherit; cursor: pointer; min-width: 0; } .choice { position: relative; } .choice[aria-pressed=true] { border-color: var(--accent); } .mark { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; opacity: 0; } .choice[aria-pressed=true] .mark { opacity: 1; } .choice[aria-pressed=true] span:last-child { color: var(--fg); font-weight: 600; } .choice .mark { color: var(--on-accent); } .choice canvas { width: 64px; height: 64px; image-rendering: pixelated; background: #000; border-radius: 6px; } .choice span:not(.mark) { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Choose an icon</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+let data;
+let selected;
+
+function paint(canvas, option) {
+  const context = canvas.getContext('2d');
+  option.rows.forEach((row, y) => [...row].forEach((key, x) => {
+    const colour = option.palette[key];
+    if (colour) { context.fillStyle = colour; context.fillRect(x, y, 1, 1); }
+  }));
+}
+
+// Icons go by track number, so the number must still be the track named above.
+async function trackMoved() {
+  if (!view.host.serverTools) return false;
+  const result = await view.call('get_card', { card_id: data.cardId });
+  const card = result.structuredContent?.card ?? view.json(result);
+  if (card.tracks.find(t => t.number === data.track)?.title === data.trackTitle) return false;
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  status('The card has changed since these were shown. Ask again in the chat.', 'bad');
+  return true;
+}
+
+async function use() {
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  status('Putting it on the track…', 'busy');
+  try {
+    if (await trackMoved()) return;
+    await view.call('set_track_icons', { card_id: data.cardId, icons: [{ track: data.track, icon: selected.icon }] });
+    status(`The icon is on track ${data.track}`, 'done');
+    view.remember(`On screen, the parent put icon ${selected.icon} on track ${data.track} of card ${data.cardId}.`);
+  } catch (error) {
+    for (const b of document.querySelectorAll('button')) b.disabled = false;
+    bar(note(error.message, 'bad'), action('Try again', use, 'secondary'));
+  }
+}
+
+view.start('yoto-cards-icons', result => {
+  data = result?.structuredContent;
+  if (data?.view !== 'icons' || !data.options.length) {
+    heading('Choose an icon', '');
+    return status('See the reply in the chat.');
+  }
+  heading(`Icon for track ${data.track}`, data.trackTitle);
+  const grid = el('div', { className: 'grid' });
+  grid.setAttribute('role', 'group');
+  grid.setAttribute('aria-labelledby', 'title');
+  grid.append(...data.options.map(option => {
+    const canvas = el('canvas', { width: 16, height: 16 });
+    paint(canvas, option);
+    const button = el('button', { type: 'button', className: 'choice', title: option.label }, canvas, el('span', { className: 'mark' }, icon('tick', 14)), el('span', { dir: 'auto' }, option.label));
+    button.setAttribute('aria-label', option.label);
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      selected = option;
+      for (const other of grid.children) other.setAttribute('aria-pressed', String(other === button));
+      bar(note(`“${option.label}” selected`), action('Use this icon', use));
+    });
+    return button;
+  }));
+  content.replaceChildren(grid);
+  status('Tap the one you like.');
+  trackMoved().catch(() => {});
+});
+</script>
+</body>
+</html>

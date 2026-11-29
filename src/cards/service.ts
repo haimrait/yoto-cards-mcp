@@ -40,6 +40,11 @@ export class CardService {
     private readonly accountId = 'default',
   ) {}
 
+  /** One write to a card at a time, also across copies of the server sharing this store. */
+  private exclusive<T>(cardId: string, fn: () => Promise<T>): Promise<T> {
+    return this.mutex.run(cardId, () => this.store.withLock(`card-${cardId}`, fn));
+  }
+
   private backupPrefix(cardId: string) {
     return `accounts/${this.accountId}/backups/${cardId}`;
   }
@@ -87,7 +92,7 @@ export class CardService {
    */
   async update(cardId: string, reason: string, change: (card: Card) => Card | Promise<Card>): Promise<{ card: Card; backup: BackupInfo }> {
     assertCardId(cardId);
-    return this.mutex.run(cardId, async () => {
+    return this.exclusive(cardId, async () => {
       const current = await this.client.getCard(cardId);
       const next = normalizeCard(await change(current));
       const before = new Set(limitProblems(current.content.chapters));
@@ -110,7 +115,7 @@ export class CardService {
 
   async delete(cardId: string): Promise<BackupInfo> {
     assertCardId(cardId);
-    return this.mutex.run(cardId, async () => {
+    return this.exclusive(cardId, async () => {
       const current = await this.client.getCard(cardId);
       const backup = await this.backup(current, 'before delete');
       await this.client.deleteCard(cardId);

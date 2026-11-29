@@ -51,7 +51,12 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 - **Podcast cards that keep up.** A card can follow its podcast: new episodes are found by date
   and added once each, oldest first, as far as the card's limits allow; old gaps are never
   refilled, and a full card is reported instead of squeezed. Optionally fully automatic.
-- **Cover designs to choose from.** `design_cover` builds three different layouts around the
+- **Screens in the chat**, in apps that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)
+  (such as Claude Desktop): approve an upload with a button the assistant cannot press and watch
+  its progress, tick podcast episodes with meters for the card limits, reorder, rename and remove
+  tracks, bring back an earlier version, tap a track icon or a cover, and connect your Yoto
+  account without the link passing through the chat. Other apps get the same tools as text.
+- **Cover designs to choose from.** `design_cover` builds four different layouts around the
   show's own artwork, in its colours, with readable titles (Hebrew and other right-to-left text
   included) and emoji from the content, and returns them as one numbered preview. In apps that
   support [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), the covers also
@@ -71,12 +76,12 @@ stdio) and is built so the same tools can later be hosted for web and mobile age
 | Area | Tools |
 |---|---|
 | Account | `account_status`, `sign_in`, `finish_sign_in`, `sign_out` |
-| Cards | `list_cards`, `get_card`, `create_card`, `update_card_details`, `delete_card` |
+| Cards | `list_cards`, `get_card`, `edit_card`, `create_card`, `update_card_details`, `delete_card` |
 | Tracks | `add_tracks`, `rename_track`, `move_track`, `reorder_tracks`, `remove_tracks` |
 | Jobs | `get_job`, `list_jobs`, `cancel_job` |
-| Podcasts | `read_feed`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
+| Podcasts | `read_feed`, `choose_episodes`, `follow_podcast`, `podcast_updates`, `add_new_episodes`, `unfollow_podcast` |
 | YouTube (local) | `read_youtube` |
-| Art | `search_icons`, `make_icon`, `set_track_icons`, `design_cover`, `set_cover` |
+| Art | `search_icons`, `make_icon`, `choose_icon`, `set_track_icons`, `design_cover`, `set_cover` |
 | Print | `make_labels` |
 | Children | `save_child_profile`, `list_child_profiles`, `delete_child_profile`, `discover_content`, `record_suggestion` |
 | Players (opt-in) | `list_players`, `player_status`, `control_player`, `player_settings`, `change_player_settings` |

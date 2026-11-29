@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload</title>
+<style>
+/*shared.css*/
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Upload</h1><p id="sub">One moment…</p></header>
+<div id="content"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+<div class="bar" id="bar" aria-live="polite"><span class="status">Loading…</span></div>
+</main>
+<script>
+/*shared.js*/
+</script>
+<script>
+const content = document.getElementById('content');
+let plan;
+
+function showPlan(info) {
+  plan = info;
+  heading(info.heading, info.summary);
+  content.replaceChildren(
+    el('ol', { className: 'list' }, ...info.tracks.map((t, i) =>
+      el('li', { className: 'row' }, el('span', { className: 'number' }, String(i + 1)),
+        el('span', { className: 'grow' }, el('span', { className: 'title' }, t.title), el('span', { className: 'sub' }, t.from))))),
+    info.notice ? el('p', { className: 'note' }, info.notice) : '',
+  );
+  bar(note('Nothing is uploaded until you approve.'), action('Not now', () => decide(false), 'secondary'), action('Approve and upload', () => decide(true)));
+}
+
+async function decide(approve) {
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  status(approve ? 'Starting the upload…' : 'Cancelling…', 'busy');
+  try {
+    const result = await view.call('approve_plan', { plan_id: plan.planId, token: plan.token, approve });
+    if (!approve) {
+      status('Not uploaded. Nothing changed.');
+      view.remember('The parent chose "Not now" on screen: the upload was cancelled and nothing changed.');
+      return;
+    }
+    heading('Uploading', plan.heading.replace(/\?$/, ''));
+    await followJob(content, result.structuredContent?.job ?? view.json(result));
+  } catch (error) {
+    status(error.message, 'bad');
+  }
+}
+
+view.start('yoto-cards-upload', async result => {
+  const info = result?.structuredContent;
+  if (info?.view === 'plan') {
+    if (!(await alreadyDone(content, 'upload', info.planId, info.token))) showPlan(info);
+    return;
+  }
+  if (info?.job) {
+    heading('Uploading', info.job.summary);
+    content.replaceChildren();
+    return followJob(content, info.job);
+  }
+  heading('Upload', '');
+  status('See the reply in the chat.');
+});
+</script>
+</body>
+</html>

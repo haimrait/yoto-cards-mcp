@@ -2,7 +2,7 @@ import { Client, InMemoryTransport, StreamableHTTPClientTransport } from '@model
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 
-import { artworkPalette, COVER_HEIGHT, COVER_WIDTH, fitText, renderCovers } from '../src/covers/design.js';
+import { artworkPalette, COVER_HEIGHT, COVER_STYLES, COVER_WIDTH, fitText, renderCovers } from '../src/covers/design.js';
 import { encodePng } from '../src/icons/png.js';
 import { buildServer } from '../src/mcp/server.js';
 import { fakeEmojiSource, makeTestApp, writeMp3 } from './fakes.js';
@@ -53,9 +53,9 @@ describe('cover design', () => {
     expect(palette.accent.map(Math.round)).toEqual([30, 120, 200]);
   });
 
-  it('renders three portrait covers, with Hebrew titles and without artwork', async () => {
-    const covers = await renderCovers({ title: 'סיפורים לפני השינה', subtitle: 'Season 1', heroEmoji: '🦖', decorations: ['🌙', '⭐'] }, ['poster', 'framed', 'playful'], fakeEmojiSource);
-    expect(covers.map(c => c.style)).toEqual(['poster', 'framed', 'playful']);
+  it('renders four portrait covers, with Hebrew titles and without artwork', async () => {
+    const covers = await renderCovers({ title: 'סיפורים לפני השינה', subtitle: 'Season 1', heroEmoji: '🦖', decorations: ['🌙', '⭐'] }, COVER_STYLES, fakeEmojiSource);
+    expect(covers.map(c => c.style)).toEqual(['poster', 'framed', 'playful', 'arch']);
     for (const c of covers) {
       expect(Buffer.from(c.png.subarray(1, 4)).toString()).toBe('PNG');
       expect(Buffer.from(c.png).readUInt32BE(16)).toBe(COVER_WIDTH);

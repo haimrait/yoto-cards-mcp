@@ -13,7 +13,7 @@ export const COVER_HEIGHT = 1011;
 /** Where `coverPreview` puts each cover: side by side, `gap` apart. The picker view cuts them out by these. */
 export const COVER_PREVIEW = { width: 300, height: Math.round((300 * COVER_HEIGHT) / COVER_WIDTH), gap: 20 };
 
-export const COVER_STYLES = ['poster', 'framed', 'playful'] as const;
+export const COVER_STYLES = ['poster', 'framed', 'playful', 'arch'] as const;
 export type CoverStyle = (typeof COVER_STYLES)[number];
 
 export interface CoverInput {
@@ -206,8 +206,10 @@ function hue([r, g, b]: Rgb): number {
 
 const darker = (a: string, b: string) => (luminance(parseHex(a) ?? INK) <= luminance(parseHex(b) ?? INK) ? a : b);
 
+type Palettes = [Palette, Palette, Palette, Palette];
+
 /** Shades of one colour (the show's own artwork, or the one the parent asked for), one per layout. */
-function shades(accent: Rgb): [Palette, Palette, Palette] {
+function shades(accent: Rgb): Palettes {
   const dark = hex(mix(accent, INK, 0.72));
   const onAccent = luminance(accent) > 0.62;
   const ground = { hill: hex(mix(accent, INK, 0.12)), hillFront: hex(mix(accent, INK, 0.3)) };
@@ -215,31 +217,33 @@ function shades(accent: Rgb): [Palette, Palette, Palette] {
     { top: hex(accent), bottom: hex(mix(accent, INK, 0.35)), title: '#ffffff', outline: dark, label: '#ffffff', labelText: dark, ...ground },
     { top: hex(mix(accent, WHITE, onAccent ? 0.25 : 0.5)), bottom: hex(mix(accent, WHITE, 0.82)), title: '#ffffff', outline: dark, label: dark, labelText: '#ffffff', ...ground },
     { top: '#fff7e8', bottom: hex(mix(accent, WHITE, 0.7)), title: '#ffffff', outline: dark, label: hex(accent), labelText: onAccent ? dark : '#ffffff', ...ground },
+    { top: hex(mix(accent, INK, 0.4)), bottom: hex(mix(accent, INK, 0.7)), title: '#ffffff', outline: dark, label: hex(mix(accent, WHITE, 0.75)), labelText: dark, ...ground },
   ];
 }
 
-/** Three palettes that make the subject stand out: warm behind green, sunny behind blue, night for the sky. */
-function palettesFor(input: CoverInput, heroSvg: Uint8Array | undefined): [Palette, Palette, Palette] {
+/** Palettes that make the subject stand out: warm behind green, sunny behind blue, night for the sky. */
+function palettesFor(input: CoverInput, heroSvg: Uint8Array | undefined): Palettes {
   const asked = parseHex(input.colors?.accent ?? '');
   const fromArt = artworkPalette(input.artwork)?.accent;
-  let chosen: [Palette, Palette, Palette];
+  let chosen: Palettes;
   if (asked ?? fromArt) chosen = shades((asked ?? fromArt)!);
   else {
-    let names: [keyof typeof PALETTES, keyof typeof PALETTES, keyof typeof PALETTES] = ['ocean', 'sunset', 'berry'];
-    if (NIGHT_SUBJECTS.test(`${input.heroEmoji ?? ''}${input.decorations?.[0] ?? ''}`)) names = ['night', 'berry', 'ocean'];
+    type Name = keyof typeof PALETTES;
+    let names: [Name, Name, Name, Name] = ['ocean', 'sunset', 'berry', 'sky'];
+    if (NIGHT_SUBJECTS.test(`${input.heroEmoji ?? ''}${input.decorations?.[0] ?? ''}`)) names = ['night', 'berry', 'ocean', 'sunset'];
     else if (heroSvg) {
       const colour = artworkPalette({ bytes: heroSvg, mimeType: 'image/svg+xml' })?.accent;
       const h = colour ? hue(colour) : -1;
-      if (h >= 60 && h < 170) names = ['sunset', 'sky', 'sunny'];
-      else if (h >= 170 && h < 260) names = ['sunny', 'sunset', 'berry'];
-      else if (h >= 260 && h < 330) names = ['sunny', 'sky', 'sunset'];
-      else if (h >= 0) names = ['ocean', 'sky', 'berry'];
+      if (h >= 60 && h < 170) names = ['sunset', 'sky', 'sunny', 'berry'];
+      else if (h >= 170 && h < 260) names = ['sunny', 'sunset', 'berry', 'night'];
+      else if (h >= 260 && h < 330) names = ['sunny', 'sky', 'sunset', 'ocean'];
+      else if (h >= 0) names = ['ocean', 'sky', 'berry', 'night'];
     }
-    chosen = [PALETTES[names[0]], PALETTES[names[1]], PALETTES[names[2]]];
+    chosen = names.map(name => PALETTES[name]) as Palettes;
   }
   const background = parseHex(input.colors?.background ?? '');
   const text = parseHex(input.colors?.text ?? '');
-  return chosen.map(p => ({ ...p, ...(background ? { top: hex(background), bottom: hex(background) } : {}), ...(text ? { title: hex(text) } : {}) })) as [Palette, Palette, Palette];
+  return chosen.map(p => ({ ...p, ...(background ? { top: hex(background), bottom: hex(background) } : {}), ...(text ? { title: hex(text) } : {}) })) as Palettes;
 }
 
 async function emojiSvg(emoji: string, source: SvgSource): Promise<Uint8Array | undefined> {
@@ -403,6 +407,38 @@ function collage(input: CoverInput, p: Palette, { hero, art, decorations }: Pict
   return wrap(`${confetti}${main}${extras}${block}${label}`, p);
 }
 
+/** Window: the subject in a tall arch over a dotted wall, with the title underneath. */
+function archWindow(input: CoverInput, p: Palette, { hero, art, decorations }: Pictures): string {
+  const cx = COVER_WIDTH / 2;
+  const heading = fitText(input.title, COVER_WIDTH - 90, 96, titleLines(input.title));
+  const titleHeight = heading.lines.length * Math.round(heading.size * 1.1);
+  const subtitleTop = input.subtitle ? COVER_HEIGHT - 44 - labelHeight(input.subtitle) : COVER_HEIGHT - 44;
+  const titleTop = subtitleTop - titleHeight - (input.subtitle ? 24 : 10);
+  const top = 44;
+  const height = titleTop - 26 - top;
+  const radius = Math.min(255, height * 0.6);
+  const arch = (dy: number) =>
+    `M${cx - radius} ${top + height + dy} V ${top + radius + dy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${top + radius + dy} V ${top + height + dy} Z`;
+  const dots = Array.from({ length: 12 * 8 }, (_, i) => {
+    const row = Math.floor(i / 8);
+    return `<circle cx="${(i % 8) * 90 + (row % 2 ? 45 : 0) - 8}" cy="${row * 90 + 24}" r="12" fill="#ffffff" opacity="0.16"/>`;
+  }).join('');
+  const window = `<path d="${arch(12)}" fill="#000000" opacity="0.22"/><path d="${arch(0)}" fill="#fff7e8" stroke="${p.label}" stroke-width="14"/>`;
+  const size = Math.max(200, Math.min(art ? 400 : 420, height - (art ? 130 : 70), radius * (art ? 1.6 : 1.75)));
+  const y = top + (height - size) / 2 + Math.min(34, (height - size) / 4);
+  const main = art ? framed(art, cx - size / 2, y, size, 0, 'arch-art') : hero ? sticker(hero, cx - size / 2, y, size, 0, 'cut-big') : '';
+  const slots: [number, number, number, number][] = [
+    [20, 34, 112, -12],
+    [COVER_WIDTH - 132, 34, 112, 12],
+    [16, top + height - 112, 104, 10],
+    [COVER_WIDTH - 120, top + height - 112, 104, -10],
+  ];
+  const extras = decorations.slice(0, 4).map((d, i) => sticker(d, ...slots[i]!)).join('');
+  const title = textBlock(input.title, { x: cx, y: titleTop, width: COVER_WIDTH - 90, maxSize: 96, maxLines: titleLines(input.title), fill: p.title, outline: p.outline });
+  const label = input.subtitle ? labelled(input.subtitle, cx, subtitleTop, p).svg : '';
+  return wrap(`${dots}${window}${main}${extras}${title.svg}${label}`, p);
+}
+
 /**
  * Builds one cover option. Text and pictures stay at least about 24 px inside
  * the edge, because a printed sticker loses a little at the rounded corners.
@@ -417,10 +453,11 @@ async function coverSvg(style: CoverStyle, input: CoverInput, emojiSource: SvgSo
     ...(input.artwork ? { art: dataUri(input.artwork.bytes, input.artwork.mimeType) } : {}),
     decorations,
   };
-  const [first, second, third] = palettesFor(input, heroSvg);
+  const [first, second, third, fourth] = palettesFor(input, heroSvg);
   if (style === 'poster') return poster(input, first, pictures);
   if (style === 'framed') return storybook(input, second, pictures);
-  return collage(input, third, pictures);
+  if (style === 'playful') return collage(input, third, pictures);
+  return archWindow(input, fourth, pictures);
 }
 
 export interface RenderedCover {

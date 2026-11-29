@@ -1,3 +1,5 @@
+import { Resvg } from '@resvg/resvg-js';
+
 import { UserFacingError } from '../util/errors.js';
 import { blank, drawScaled, encodePng, fillRect, type Rgba } from './png.js';
 
@@ -24,6 +26,15 @@ function parseHex(value: string, key: string): [number, number, number] {
 }
 
 const toHex = (r: number, g: number, b: number) => `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`;
+
+/** The 16x16 pixels of an icon picture (PNG or GIF bytes), kept crisp. */
+export function iconPixels(bytes: Uint8Array, mimeType: string): Rgba {
+  const href = `data:${mimeType};base64,${Buffer.from(bytes).toString('base64')}`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${ICON_SIZE}" height="${ICON_SIZE}">` +
+    `<image width="${ICON_SIZE}" height="${ICON_SIZE}" image-rendering="optimizeSpeed" xlink:href="${href}"/></svg>`;
+  return { width: ICON_SIZE, height: ICON_SIZE, pixels: new Uint8Array(new Resvg(svg).render().pixels) };
+}
 
 /** Turns a text grid into pixels, with errors that say exactly which row and column is wrong. */
 export function renderGrid(grid: PixelGrid): Rgba {

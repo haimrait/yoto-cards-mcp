@@ -182,8 +182,10 @@ export async function makeTestApp(overrides: Partial<Config> = {}, signedIn = tr
       obtainedAt: Date.now(),
     } satisfies StoredTokens);
   }
-  const app = createApp(config, { store, fetch: fake.fetch as typeof fetch, emojiSource: fakeEmojiSource });
-  return { app, fake, store, config, dataDir };
+  const opened: string[] = [];
+  const openBrowser = async (url: string) => (opened.push(url), true);
+  const app = createApp(config, { store, fetch: fake.fetch as typeof fetch, emojiSource: fakeEmojiSource, openBrowser });
+  return { app, fake, store, config, dataDir, opened };
 }
 
 /** A red circle for every emoji except the "no artwork" one (❓ U+2753). */

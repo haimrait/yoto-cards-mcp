@@ -4,9 +4,11 @@ import * as z from 'zod/v4';
 import type { App } from '../../app.js';
 import { moveTrack, removeTracks, renameTrack, reorderTracks, summarizeCard } from '../../cards/edit.js';
 import { startAddTracks } from '../../jobs/tracks.js';
+import { forView, supportsApps, viewMeta } from '../apps.js';
 import { approvePlan, canAskWithForm, confirmAction } from '../confirm.js';
 import { ok } from '../respond.js';
 import { DESTRUCTIVE, defineTool, READ_ONLY, WRITE } from '../tool.js';
+import { askOnScreen, jobView } from '../uploads.js';
 import { AllowDuplicatesInput, CardIdInput, ConfirmRightsInput, describeJob, hasYoutube, planLines, toTrackRequests, TrackInput, WaitInput, YOUTUBE_RIGHTS } from './shared.js';
 
 const TrackNumber = z.number().int().min(1).max(100);
@@ -31,10 +33,16 @@ export function registerTrackTools(server: McpServer, app: App): void {
         confirm: ConfirmRightsInput,
       }),
       annotations: WRITE,
+      meta: viewMeta('upload'),
     },
     async ({ card_id, tracks, position, normalize_volume, allow_duplicates, wait_seconds, confirm }, ctx) => {
       const requests = toTrackRequests(tracks);
       const youtube = hasYoutube(requests);
+      // Apps with screens but no forms: the parent approves with a button the agent cannot press.
+      if (!canAskWithForm(server, ctx) && supportsApps(server, ctx)) {
+        const card = await app.cards.get(card_id);
+        return askOnScreen(app, { kind: 'add', cardId: card_id, cardTitle: card.title, position, requests, normalizeVolume: normalize_volume, allowDuplicates: allow_duplicates });
+      }
       if (youtube || canAskWithForm(server, ctx)) {
         const card = await app.cards.get(card_id);
         const where = position ? `before track ${position}` : 'at the end';
@@ -50,7 +58,7 @@ export function registerTrackTools(server: McpServer, app: App): void {
       );
       const latest = (await app.jobs.wait(job.jobId, (wait_seconds ?? 25) * 1000)) ?? job;
       const { summary, data } = describeJob(latest);
-      return ok(summary, data);
+      return forView(server, ctx, ok(summary, data), () => ({ job: jobView(latest) }));
     },
   );
 
@@ -63,11 +71,11 @@ export function registerTrackTools(server: McpServer, app: App): void {
       input: z.object({ job_id: z.string().min(4).max(36), wait_seconds: WaitInput }),
       annotations: READ_ONLY,
     },
-    async ({ job_id, wait_seconds }) => {
+    async ({ job_id, wait_seconds }, ctx) => {
       const job = await app.jobs.wait(job_id, (wait_seconds ?? 25) * 1000);
       if (!job) return ok(`No job "${job_id}". Use list_jobs to see recent ones.`);
       const { summary, data } = describeJob(job);
-      return ok(summary, data);
+      return forView(server, ctx, ok(summary, data), () => ({ job: jobView(job) }));
     },
   );
 
@@ -95,7 +103,7 @@ export function registerTrackTools(server: McpServer, app: App): void {
       input: z.object({ job_id: z.string().min(4).max(36) }),
       annotations: WRITE,
     },
-    async ({ job_id }) => ok(app.jobs.cancel(job_id) ? 'Cancelling; the card will not be changed.' : 'That job is not running.'),
+    async ({ job_id }) => ok((await app.jobs.cancel(job_id)) ? 'Cancelling; the card will not be changed.' : 'That job is not running.'),
   );
 
   defineTool(
