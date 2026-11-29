@@ -1,3 +1,5 @@
+import { basename } from 'node:path';
+
 import * as z from 'zod/v4';
 
 import { normalizeIconRef } from '../../cards/icons.js';
@@ -79,7 +81,7 @@ export function describeTrack(r: TrackRequest): { title: string; from: string } 
   if ('stream' in r) return { title: r.title, from: `stream from ${hostOf(r.stream.url)}` };
   if ('youtube' in r.source) return { title: r.title ?? r.source.youtube, from: 'YouTube' };
   const from = 'url' in r.source ? hostOf(r.source.url) : 'this computer';
-  const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : r.source.path.split('/').pop());
+  const name = r.title ?? ('url' in r.source ? decodeURIComponent(r.source.url.split('?')[0]!.split('/').pop() ?? '') : basename(r.source.path));
   return { title: name || 'Track', from };
 }
 

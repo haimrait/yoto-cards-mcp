@@ -29,7 +29,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/haimrait/yoto-cards-mcp/releases/download/v0.3.0/yoto-cards-mcp-0.3.0.mcpb",
-      "fileSha256": "e372759d0dfb3b2d7171025e82dd4daaf66e5f996c03ae5119b02b876163c170",
+      "fileSha256": "265327f7e4ce17e6d3883bf03ca848b35f4695d40a24cec7eed673867cfa2488",
       "transport": {
         "type": "stdio"
       }
